@@ -284,7 +284,7 @@ const DAYS = {
       tip: "30–45° incline, squeeze at the top."
     }, {
       id: "chest_supported_row",
-      n: "Chest-Supported Row (Technogym machine)",
+      n: "Chest-Supported Row",
       s: 3,
       r: "10–12",
       rest: "90s",
@@ -1670,34 +1670,46 @@ function App() {
     style: {
       display: "flex",
       alignItems: "center",
-      gap: 10
+      gap: 8
     }
   }, React.createElement("div", {
     className: "logo sm"
   }, "RECOMP"), React.createElement("span", {
-    className: "phasechip"
-  }, ph.name, phaseWeek >= 1 && !phaseDone ? ` · WK ${phaseWeek}/${ph.weeks}` : phaseWeek === 0 ? " · STARTS " + fmtD(P.start).toUpperCase() : " · DONE"), React.createElement("span", {
+    className: "chip",
     style: {
-      marginLeft: "auto",
-      fontSize: 10,
-      color: sc,
-      display: "inline-flex",
-      alignItems: "center",
-      gap: 5
+      "--c": ph.color
     }
+  }, ph.name, phaseWeek >= 1 && !phaseDone ? ` · WK ${phaseWeek}/${ph.weeks}` : phaseWeek === 0 ? " · STARTS " + fmtD(P.start).toUpperCase() : " · DONE"), isDeload && React.createElement("span", {
+    className: "chip",
+    style: {
+      "--c": "var(--lo)"
+    }
+  }, "DELOAD"), React.createElement("span", {
+    title: st,
+    style: {
+      marginLeft: "auto"
+    },
+    className: "dot"
   }, React.createElement("span", {
     className: "dot",
     style: {
-      background: sc
+      background: sc,
+      width: 8,
+      height: 8
     }
-  }), st), window._sb && user && React.createElement("button", {
+  })), window._sb && user && React.createElement("button", {
     className: "ghost",
+    style: {
+      border: "none",
+      padding: 4,
+      fontSize: 11
+    },
     onClick: handleSignOut
   }, "Sign out")))), React.createElement("main", {
     className: "main"
   }, view === "today" && React.createElement(TodayScreen, null), view === "week" && React.createElement(WeekScreen, null), view === "progress" && React.createElement(ProgressScreen, null), view === "plan" && React.createElement(PlanScreen, null)), React.createElement("nav", {
     className: "tabbar"
-  }, [["today", "Today", "◉"], ["week", "Week", "▦"], ["progress", "Progress", "↗"], ["plan", "Plan", "☰"]].map(([k, l, ic]) => React.createElement("button", {
+  }, [["today", "Today"], ["week", "Week"], ["progress", "Progress"], ["plan", "Plan"]].map(([k, l]) => React.createElement("button", {
     key: k,
     className: "tab" + (view === k ? " on" : ""),
     onClick: () => {
@@ -1708,36 +1720,36 @@ function App() {
       }
       window.scrollTo(0, 0);
     }
-  }, React.createElement("span", {
-    className: "tic"
-  }, ic), l)))));
+  }, ICONS[k], l)))));
 }
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Bebas+Neue&display=swap');
-:root{--bg:#0b0d12;--card:#12151d;--card2:#181c27;--line:#232938;--tx:#e8eaf0;--mu:#8e96a6;--dim:#5d6575;--acc:#2dd4bf;--up:#a78bfa;--lo:#fbbf24;--wk:#34d399;--rf:#fb7185;--bad:#f87171;--ok:#34d399}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bebas+Neue&display=swap');
+:root{--bg:#0a0c10;--card:#13161d;--card2:#1a1e27;--line:#222837;--tx:#eef0f4;--mu:#8b93a3;--dim:#5a6272;--acc:#2dd4bf;--up:#a78bfa;--lo:#fbbf24;--wk:#34d399;--rf:#fb7185;--bad:#f87171;--ok:#34d399}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--bg)}
-body{font-family:'DM Sans',system-ui,sans-serif;color:var(--tx)}
+body{font-family:Inter,system-ui,sans-serif;color:var(--tx)}
 .app{min-height:100vh;background:var(--bg);padding-bottom:84px}
-.gate{min-height:100vh;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;color:var(--tx);font-family:'DM Sans',system-ui,sans-serif}
+.gate{min-height:100vh;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;color:var(--tx);font-family:Inter,system-ui,sans-serif}
 .logo{font-family:'Bebas Neue',sans-serif;letter-spacing:3px;font-size:36px;color:var(--acc)}.logo.sm{font-size:22px}
-.top{position:sticky;top:0;z-index:20;background:rgba(11,13,18,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.topin{max-width:560px;margin:0 auto;padding:12px 16px}
+.top{position:sticky;top:0;z-index:20;background:rgba(10,12,16,.92);backdrop-filter:blur(10px)}
+.topin{max-width:480px;margin:0 auto;padding:14px 16px 8px}
 .phasechip{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);border-radius:999px;padding:2px 10px;font-size:10px;font-weight:700;letter-spacing:.8px;white-space:nowrap}
 .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
 .ghost{background:transparent;border:1px solid var(--line);color:var(--mu);border-radius:8px;padding:3px 9px;font-size:10px;cursor:pointer;font-family:inherit}
-.main{max-width:560px;margin:0 auto;padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+.main{max-width:480px;margin:0 auto;padding:6px 16px 20px;display:flex;flex-direction:column;gap:8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
 .card.flat{padding:0;overflow:hidden}
 .h{font-family:'Bebas Neue',sans-serif;letter-spacing:1.5px;font-size:20px;line-height:1}
 .mu{color:var(--mu)} .dim{color:var(--dim)}
 .sechead{display:flex;align-items:center;gap:10px;padding:14px 16px;cursor:pointer;user-select:none}
-.sechead .chev{color:var(--dim);font-size:12px;transition:transform .2s}
+.sechead .chev{color:var(--dim);font-size:16px;transition:transform .2s}
+.sectitle{font-size:14px;font-weight:600}
 .secbody{padding:2px 16px 16px}
 .field{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:12px 14px;font-size:16px;font-family:inherit;margin-bottom:12px}
 .field:focus,.num-input:focus{outline:none;border-color:var(--acc)}
 .num-input{background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:9px 6px;font-size:16px;width:100%;text-align:center;font-family:inherit;-moz-appearance:textfield}
 .num-input::-webkit-outer-spin-button,.num-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.num-input::placeholder{color:#4a5160}
 .num-input.sm{padding:6px 4px;font-size:15px}
 .btn{border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
 .btn.primary{background:var(--acc);color:#04201c;border-color:var(--acc)}
@@ -1746,7 +1758,7 @@ body{font-family:'DM Sans',system-ui,sans-serif;color:var(--tx)}
 .lnk{color:var(--acc);text-decoration:underline;cursor:pointer}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(14,17,24,.96);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
 .tabbar .tab{flex:1;max-width:140px;border:none;background:transparent;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;padding:6px 0;border-radius:10px;cursor:pointer;font-family:inherit}
-.tabbar .tab .tic{font-size:18px;line-height:1}
+.tabbar .tab svg{width:22px;height:22px}
 .tabbar .tab.on{color:var(--acc)}
 .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:10px;font-weight:700;letter-spacing:.6px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
@@ -1763,6 +1775,38 @@ body{font-family:'DM Sans',system-ui,sans-serif;color:var(--tx)}
 .tick.on{background:var(--ok);border-color:var(--ok);color:#04201c}
 select.field,select.sel{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit}
 table.t{width:100%;border-collapse:collapse;font-size:12px}table.t td,table.t th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}table.t th{color:var(--dim);font-size:10px;letter-spacing:.6px;font-weight:700}
+
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;letter-spacing:.6px;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--c,var(--acc)) 14%,transparent);color:var(--c,var(--acc));white-space:nowrap;border:none;font-family:inherit;cursor:default}
+button.chip,a.chip{cursor:pointer}
+.lbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--dim);margin:14px 2px 0;display:flex;justify-content:space-between;align-items:baseline}
+.lbl b{color:var(--mu);font-weight:600;letter-spacing:0;font-size:11px}
+.hero{display:flex;align-items:center;gap:16px;padding:18px;border-radius:20px;background:linear-gradient(140deg,color-mix(in srgb,var(--c) 14%,transparent),var(--card) 60%);border:1px solid color-mix(in srgb,var(--c) 22%,transparent)}
+.ring{width:74px;height:74px;flex-shrink:0;position:relative}.ring span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0}
+.tile .tt{font-size:11px;color:var(--mu);display:flex;justify-content:space-between;gap:6px}
+.tile .tv{font-size:22px;font-weight:700;margin-top:4px;line-height:1.2}.tile .tv small{font-size:11px;color:var(--dim);font-weight:500}
+.tile .ts{font-size:11px;color:var(--dim);margin-top:2px}
+.tile.ok{border-color:color-mix(in srgb,var(--ok) 35%,transparent)}.tile.ok .tt::after{content:"✓";color:var(--ok);font-weight:700}
+.tile .num-input.bare{all:unset;font-size:22px;font-weight:700;width:100%;margin-top:4px;display:block;color:var(--tx)}
+.tile .num-input.bare::placeholder{color:var(--dim)}
+.dstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dbt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:12px;cursor:pointer;position:relative;background:none;border:none;color:var(--tx);font-family:inherit}
+.dbt .n{font-size:10px;color:var(--dim);font-weight:600}.dbt .x{font-size:15px;font-weight:700}.dbt .k{width:6px;height:6px;border-radius:50%}
+.dbt.on{background:var(--card2)}.dbt.t .x{color:var(--acc)}
+.dbt .mk{position:absolute;top:2px;right:4px;font-size:9px}.dbt .ml{position:absolute;top:3px;left:5px;font-size:9px;color:var(--lo)}
+.exc{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.exh{display:flex;align-items:center;gap:12px;padding:13px 14px;cursor:pointer}
+.exn{font-weight:600;font-size:14px}.ext{font-size:12px;margin-top:3px;font-weight:600}
+.dots{margin-left:auto;display:flex;gap:4px;flex-shrink:0}.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.dots i.f{background:var(--ok)}
+.exb{padding:0 14px 14px}
+.mini{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px;font-size:12px}.mini a{color:var(--mu);cursor:pointer}.mini a.on{color:var(--acc)}
+.sub{background:var(--card2);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:12px;line-height:1.6}
+.wrow{display:flex;align-items:center;gap:12px}
+.wico{width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--wk) 14%,transparent);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.btn.go{background:var(--wk);border-color:var(--wk);color:#062b1e}
+.big2{font-size:44px;font-weight:700;letter-spacing:-1px;line-height:1}
+.note{font-size:12px;line-height:1.6;margin-top:8px}
 `;
 const Card = ({
   children,
@@ -1804,19 +1848,19 @@ function Sec({
     className: "sechead",
     onClick: () => toggleSec(id, open)
   }, React.createElement("span", {
-    className: "chev",
-    style: {
-      transform: open ? "rotate(180deg)" : "none"
-    }
-  }, "▾"), React.createElement(H, {
-    color: color
-  }, title), React.createElement("span", {
+    className: "sectitle"
+  }, tc(title)), React.createElement("span", {
     className: "mu",
     style: {
       marginLeft: "auto",
-      fontSize: 11
+      fontSize: 12
     }
-  }, right)), open && React.createElement("div", {
+  }, right), React.createElement("span", {
+    className: "chev",
+    style: {
+      transform: open ? "rotate(90deg)" : "none"
+    }
+  }, "›")), open && React.createElement("div", {
     className: "secbody"
   }, children));
 }
@@ -1826,14 +1870,15 @@ function Num({
   placeholder,
   dec,
   small,
-  style
+  style,
+  bare
 }) {
   const [txt, setTxt] = useState(value == null ? "" : String(value));
   useEffect(() => {
     if (num(txt) !== (value == null ? null : value)) setTxt(value == null ? "" : String(value));
   }, [value]);
   return React.createElement("input", {
-    className: "num-input" + (small ? " sm" : ""),
+    className: "num-input" + (small ? " sm" : "") + (bare ? " bare" : ""),
     type: "text",
     inputMode: dec === false ? "numeric" : "decimal",
     pattern: dec === false ? "[0-9]*" : "[0-9]*[.,]?[0-9]*",
@@ -1971,6 +2016,116 @@ function LineChart({
     fill: s.color
   })))));
 }
+const tc = t => typeof t === "string" && t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t;
+const Lbl = ({
+  children,
+  right
+}) => React.createElement("div", {
+  className: "lbl"
+}, React.createElement("span", null, children), right != null && React.createElement("b", null, right));
+function Tile({
+  label,
+  value,
+  unit,
+  sub,
+  subColor,
+  ok,
+  children,
+  style,
+  onClick
+}) {
+  return React.createElement("div", {
+    className: "tile" + (ok ? " ok" : ""),
+    style: style,
+    onClick: onClick
+  }, React.createElement("div", {
+    className: "tt"
+  }, label), children || React.createElement("div", {
+    className: "tv"
+  }, value, unit && React.createElement("small", null, " ", unit)), sub && React.createElement("div", {
+    className: "ts",
+    style: {
+      color: subColor
+    }
+  }, sub));
+}
+function Ring({
+  pct,
+  color
+}) {
+  const c = 201,
+    p = Math.max(0, Math.min(100, pct || 0));
+  return React.createElement("div", {
+    className: "ring"
+  }, React.createElement("svg", {
+    viewBox: "0 0 74 74"
+  }, React.createElement("circle", {
+    cx: "37",
+    cy: "37",
+    r: "32",
+    fill: "none",
+    stroke: "#222837",
+    strokeWidth: "7"
+  }), React.createElement("circle", {
+    cx: "37",
+    cy: "37",
+    r: "32",
+    fill: "none",
+    stroke: color || "var(--acc)",
+    strokeWidth: "7",
+    strokeLinecap: "round",
+    strokeDasharray: c,
+    strokeDashoffset: c - c * p / 100,
+    transform: "rotate(-90 37 37)",
+    style: {
+      transition: "stroke-dashoffset .4s"
+    }
+  })), React.createElement("span", null, Math.round(p), "%"));
+}
+const ICONS = {
+  today: React.createElement("svg", {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    viewBox: "0 0 24 24"
+  }, React.createElement("circle", {
+    cx: "12",
+    cy: "12",
+    r: "9"
+  }), React.createElement("path", {
+    d: "M12 7v5l3 2"
+  })),
+  week: React.createElement("svg", {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    viewBox: "0 0 24 24"
+  }, React.createElement("rect", {
+    x: "3",
+    y: "5",
+    width: "18",
+    height: "16",
+    rx: "3"
+  }), React.createElement("path", {
+    d: "M3 10h18M8 3v4M16 3v4"
+  })),
+  progress: React.createElement("svg", {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    viewBox: "0 0 24 24"
+  }, React.createElement("path", {
+    d: "M3 17l6-6 4 4 8-8M15 7h6v6"
+  })),
+  plan: React.createElement("svg", {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    viewBox: "0 0 24 24"
+  }, React.createElement("path", {
+    d: "M4 6h16M4 12h16M4 18h10"
+  }))
+};
 function TodayScreen() {
   const A = useContext(Ctx);
   const {
@@ -2097,175 +2252,172 @@ function TodayScreen() {
     t: `WEEK ${phaseWeek} — loads at ${Math.round(mult * 100)}%`,
     b: "Still rebuilding after the break. Full loads from next week."
   } : null;
+  const ringPct = (todos.filter(x => x.k !== "l" && x.done).length + (isLift && totalSets ? Math.min(1, doneSets / totalSets) : 0)) / todos.length * 100;
+  const tags = [];
+  if (phaseWeek === 0) tags.push([`${ph.name} starts ${fmtD(A.P.start)}`, "var(--acc)"]);else if (phaseDone) tags.push(["Phase complete", "var(--lo)"]);
+  if (isLift && isDeload) tags.push(["½ sets", "var(--lo)"]);else if (isLift && mult < 1) tags.push([`loads ${Math.round(mult * 100)}%`, "var(--acc)"]);
+  tags.push([A.kcalFor(date).toLocaleString() + " kcal", A.isRefeed(date) ? "var(--rf)" : "var(--acc)"]);
+  tags.push([ph.protein + " g", "var(--acc)"]);
+  const t = k => todos.find(x => x.k === k) || {};
+  const [showNote, setShowNote] = useState(false);
+  const [dayMenu, setDayMenu] = useState(false);
   return React.createElement(React.Fragment, null, React.createElement("div", {
     style: {
       display: "flex",
-      justifyContent: "space-between",
       alignItems: "center",
-      marginBottom: -6
+      justifyContent: "space-between",
+      fontSize: 11,
+      marginTop: 2
     }
-  }, React.createElement("button", {
-    className: "ghost",
-    onClick: () => setWOff(wOff + 1)
-  }, "‹ Earlier week"), React.createElement("span", {
-    className: "dim",
+  }, React.createElement("a", {
+    className: "mu",
     style: {
-      fontSize: 11
-    }
+      cursor: "pointer",
+      padding: "2px 4px"
+    },
+    onClick: () => setWOff(wOff + 1)
+  }, "‹"), React.createElement("span", {
+    className: "dim"
   }, wOff === 0 ? "This week" : wOff === 1 ? "Last week" : wOff + " weeks ago", weekHasChanges && React.createElement("span", null, " · ", React.createElement("a", {
     className: "lnk",
-    onClick: () => A.resetWeek(strip)
-  }, "↺ reset week to plan"))), React.createElement("button", {
-    className: "ghost",
     style: {
+      textDecoration: "none"
+    },
+    onClick: () => A.resetWeek(strip)
+  }, "↺ reset"))), React.createElement("a", {
+    className: "mu",
+    style: {
+      cursor: "pointer",
+      padding: "2px 4px",
       visibility: wOff > 0 ? "visible" : "hidden"
     },
     onClick: () => setWOff(Math.max(0, wOff - 1))
-  }, "Later week ›")), React.createElement("div", {
-    className: "daystrip"
+  }, "›")), React.createElement("div", {
+    className: "dstrip"
   }, strip.map(d => {
     const k = schedFor(d);
     const dd = DAYS[k];
-    const act = d === date;
-    const isT = d === today;
+    const done = dd.kind === "lift" ? liftedOn(D, d) : walkMinIn(D, d, d) > 0;
     return React.createElement("button", {
       key: d,
-      className: "daybtn",
-      onClick: () => pick(d),
+      className: "dbt" + (d === date ? " on" : "") + (d === today ? " t" : ""),
+      onClick: () => pick(d)
+    }, OVERRIDES[d] && React.createElement("span", {
+      className: "ml"
+    }, "⇄"), A.isRefeed(d) ? React.createElement("span", {
+      className: "mk"
+    }, "🍕") : done && React.createElement("span", {
+      className: "mk",
       style: {
-        borderColor: act ? dd.color : "var(--line)",
-        background: act ? dd.color + "22" : "var(--card)"
+        color: "var(--ok)"
       }
-    }, isT && React.createElement("span", {
-      className: "dot",
-      style: {
-        position: "absolute",
-        top: 4,
-        right: 4,
-        background: "var(--acc)",
-        width: 5,
-        height: 5
-      }
-    }), React.createElement("span", {
-      className: "dn"
+    }, "✓"), React.createElement("span", {
+      className: "n"
     }, DAY_SHORT[dowOf(d)]), React.createElement("span", {
-      className: "dd"
-    }, U(d).getUTCDate()), A.isRefeed(d) && React.createElement("span", {
+      className: "x"
+    }, U(d).getUTCDate()), React.createElement("span", {
+      className: "k",
       style: {
-        position: "absolute",
-        top: 2,
-        right: 3,
-        fontSize: 9
+        background: dd.color
       }
-    }, "🍕"), OVERRIDES[d] && React.createElement("span", {
-      style: {
-        position: "absolute",
-        top: 3,
-        left: 5,
-        fontSize: 9,
-        color: dd.color
-      }
-    }, "⇄"), React.createElement("span", {
-      className: "dk",
-      style: {
-        color: act ? dd.color : "var(--dim)"
-      }
-    }, dd.short));
-  })), missed && React.createElement(Card, {
+    }));
+  })), missed && React.createElement("div", {
+    className: "tile",
     style: {
-      borderColor: "var(--lo)66"
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 14,
-      fontWeight: 700
-    }
-  }, "Missed ", DAYS[missed.k].name, " on ", fmtDL(missed.d)), React.createElement("div", {
-    className: "mu",
-    style: {
-      fontSize: 12,
-      marginTop: 4
-    }
-  }, "Do it today instead? Today's ", day.name.toLowerCase(), " moves to ", fmtD(missed.d), "."), React.createElement("div", {
-    style: {
+      borderColor: "color-mix(in srgb,var(--lo) 40%,transparent)",
       display: "flex",
-      gap: 8,
-      marginTop: 10
-    }
-  }, React.createElement("button", {
-    className: "btn sm primary",
-    onClick: () => A.swapDays(missed.d, today)
-  }, "Do it today"), React.createElement("button", {
-    className: "btn sm",
-    onClick: () => A.dismissMissed(missed.d)
-  }, "Skip it"))), banner && React.createElement(Card, {
-    style: {
-      borderColor: banner.c + "66",
-      background: "linear-gradient(135deg," + banner.c + "14,var(--card))"
-    }
-  }, React.createElement("div", {
-    className: "h",
-    style: {
-      color: banner.c,
-      fontSize: 18
-    }
-  }, banner.t), React.createElement("div", {
-    className: "mu",
-    style: {
-      fontSize: 12,
-      marginTop: 6,
-      lineHeight: 1.6
-    }
-  }, banner.b)), React.createElement(Card, {
-    style: {
-      borderColor: day.color + "55"
-    }
-  }, React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "flex-start",
+      alignItems: "center",
       gap: 10
     }
-  }, React.createElement("div", null, React.createElement("div", {
-    className: "dim",
+  }, React.createElement("div", {
+    style: {
+      flex: 1,
+      fontSize: 13
+    }
+  }, React.createElement("b", null, "Missed ", DAYS[missed.k].name), React.createElement("span", {
+    className: "dim"
+  }, " · ", fmtDL(missed.d))), React.createElement("button", {
+    className: "btn sm primary",
+    onClick: () => A.swapDays(missed.d, today)
+  }, "Do today"), React.createElement("button", {
+    className: "ghost",
+    onClick: () => A.dismissMissed(missed.d)
+  }, "Skip")), React.createElement("div", {
+    className: "hero",
+    style: {
+      "--c": day.color,
+      marginTop: 4
+    }
+  }, !preview ? React.createElement(Ring, {
+    pct: ringPct
+  }) : React.createElement("div", {
+    className: "ring",
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontSize: 30
+    }
+  }, day.kind === "lift" ? "🏋️" : dayKey === "WALK" ? "🚶" : "😴"), React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, React.createElement("div", {
     style: {
       fontSize: 11,
       fontWeight: 700,
       letterSpacing: 1,
-      color: editing ? "var(--lo)" : undefined
+      color: editing ? "var(--lo)" : "var(--dim)"
     }
-  }, editing ? "✎ LOGGING PAST DAY" : preview ? "PREVIEW" : "TODAY", " · ", DAY_NAMES[dow].toUpperCase(), " ", fmtD(date).toUpperCase()), React.createElement("div", {
+  }, editing ? "✎ LOGGING · " : preview ? "PREVIEW · " : "", DAY_NAMES[dow].toUpperCase(), " ", fmtD(date).toUpperCase()), React.createElement("div", {
     className: "h",
     style: {
       fontSize: 34,
       color: day.color,
-      marginTop: 6
+      marginTop: 2
     }
   }, day.name), React.createElement("div", {
-    className: "mu",
-    style: {
-      fontSize: 12,
-      marginTop: 4
-    }
-  }, day.focus), OVERRIDES[date] && React.createElement("div", {
-    style: {
-      fontSize: 12,
-      marginTop: 6,
-      color: "var(--lo)"
-    }
-  }, "⇄ Switched with ", fmtDL(OVERRIDES[date].with), " · ", React.createElement("a", {
-    className: "lnk",
-    onClick: () => A.resetDay(date)
-  }, "undo"))), date !== today && React.createElement("div", {
     style: {
       display: "flex",
-      flexDirection: "column",
       gap: 6,
-      alignItems: "stretch",
-      flexShrink: 0
+      flexWrap: "wrap",
+      marginTop: 8
     }
-  }, React.createElement("button", {
+  }, tags.map(([x, c]) => React.createElement("span", {
+    key: x,
+    className: "chip",
+    style: {
+      "--c": c
+    }
+  }, x)), OVERRIDES[date] && React.createElement("a", {
+    className: "chip",
+    style: {
+      "--c": "var(--lo)"
+    },
+    onClick: () => A.resetDay(date)
+  }, "⇄ ", fmtD(OVERRIDES[date].with), " · undo"), A.refeedMoved(date) && React.createElement("a", {
+    className: "chip",
+    style: {
+      "--c": "var(--rf)"
+    },
+    onClick: () => A.resetRefeed(date)
+  }, "🍕 moved · undo"))), React.createElement("a", {
+    className: "mu",
+    style: {
+      alignSelf: "flex-start",
+      cursor: "pointer",
+      fontSize: 18,
+      padding: "0 2px"
+    },
+    onClick: () => setDayMenu(!dayMenu)
+  }, "⋯")), (date !== today || dayMenu) && React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6,
+      flexWrap: "wrap"
+    }
+  }, date !== today && React.createElement("button", {
     className: "btn sm",
     onClick: () => {
       setSelDate(null);
@@ -2278,48 +2430,24 @@ function TodayScreen() {
   }, "✎ Log this day"), editing && React.createElement("button", {
     className: "btn sm",
     onClick: () => setEditDate(null)
-  }, "✓ Done"))), A.isRefeed(date) && React.createElement("div", {
-    style: {
-      fontSize: 12,
-      marginTop: 6,
-      color: "var(--rf)"
-    }
-  }, "🍕 Refeed day · ", ph.kcalFri.toLocaleString(), " kcal", A.refeedMoved(date) && React.createElement("span", null, " · ", React.createElement("a", {
-    className: "lnk",
-    onClick: () => A.resetRefeed(date)
-  }, "move back to ", DAY_NAMES[S.refeedDow]))), date >= addDays(today, -7) && React.createElement("div", {
-    style: {
-      marginTop: 12,
-      display: "flex",
-      gap: 6,
-      flexWrap: "wrap"
-    }
-  }, React.createElement("button", {
-    className: "ghost",
-    style: {
-      fontSize: 12,
-      padding: "6px 10px"
-    },
+  }, "✓ Done"), dayMenu && date >= addDays(today, -7) && React.createElement("button", {
+    className: "btn sm",
     onClick: () => setSwapOpen(!swapOpen)
-  }, "⇄ Switch with another day"), !A.isRefeed(date) && React.createElement("button", {
-    className: "ghost",
-    style: {
-      fontSize: 12,
-      padding: "6px 10px"
-    },
-    onClick: () => A.setRefeed(date)
-  }, "🍕 Make this my refeed day"), swapOpen && React.createElement("div", {
-    style: {
-      marginTop: 10,
-      width: "100%"
+  }, "⇄ Switch day"), dayMenu && date >= addDays(today, -7) && !A.isRefeed(date) && React.createElement("button", {
+    className: "btn sm",
+    onClick: () => {
+      A.setRefeed(date);
+      setDayMenu(false);
     }
+  }, "🍕 Refeed here")), swapOpen && React.createElement("div", {
+    className: "tile"
   }, React.createElement("div", {
     className: "dim",
     style: {
       fontSize: 11,
-      marginBottom: 6
+      marginBottom: 8
     }
-  }, "Pick the day to swap ", fmtDL(date), " (", day.name, ") with:"), React.createElement("div", {
+  }, "Swap ", day.name, " with:"), React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "repeat(5,1fr)",
@@ -2331,186 +2459,144 @@ function TodayScreen() {
     const dd = DAYS[schedFor(d)];
     return React.createElement("button", {
       key: d,
-      className: "daybtn",
+      className: "dbt",
+      style: {
+        background: "var(--card2)"
+      },
       onClick: () => {
         A.swapDays(date, d);
         setSwapOpen(false);
+        setDayMenu(false);
       }
     }, React.createElement("span", {
-      className: "dn"
+      className: "n"
     }, DAY_SHORT[dowOf(d)], " ", U(d).getUTCDate()), React.createElement("span", {
-      className: "dk",
       style: {
+        fontSize: 10,
+        fontWeight: 700,
         color: dd.color
       }
     }, dd.short));
-  })))), React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8,
-      marginTop: 14
-    }
-  }, React.createElement(Stat, {
-    label: "KCAL",
-    value: A.kcalFor(date).toLocaleString()
-  }), React.createElement(Stat, {
-    label: "PROTEIN",
-    value: ph.protein,
-    unit: "g"
-  }), React.createElement(Stat, {
-    label: "STEPS",
-    value: ph.steps / 1000 + "k"
-  }))), !preview && React.createElement(Card, null, React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 6
-    }
-  }, React.createElement(H, null, editing ? "CHECKLIST · " + fmtDL(ld).toUpperCase() : "CHECKLIST"), React.createElement("span", {
-    className: "mu",
-    style: {
-      fontSize: 12
-    }
-  }, doneCount, "/", todos.length, " done")), React.createElement(Bar, {
-    pct: doneCount / todos.length * 100,
-    color: "var(--ok)"
-  }), React.createElement("div", {
-    style: {
-      marginTop: 6
-    }
-  }, todos.map(t => React.createElement("div", {
-    className: "todo",
-    key: t.k
-  }, React.createElement("div", {
-    className: "tick" + (t.done ? " on" : "")
-  }, "✓"), React.createElement("div", {
-    style: {
-      flex: 1,
-      minWidth: 0
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 14,
-      fontWeight: 600,
-      color: t.done ? "var(--mu)" : "var(--tx)"
-    }
-  }, t.label), t.sub && React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 11
-    }
-  }, t.sub)), t.k === "w" && React.createElement("div", {
-    style: {
-      width: 92
-    }
+  }))), !preview && React.createElement(React.Fragment, null, React.createElement(Lbl, {
+    right: `${doneCount}/${todos.length}`
+  }, "DAILY"), React.createElement("div", {
+    className: "g2"
+  }, React.createElement(Tile, {
+    label: "Weight",
+    ok: t("w").done
   }, React.createElement(Num, {
+    bare: true,
     value: todayW,
     onChange: v => A.setDaily("weight", v),
-    placeholder: "kg",
-    small: true
-  })), t.k === "s" && React.createElement("div", {
-    style: {
-      width: 92
-    }
-  }, React.createElement(Num, {
-    value: dl.steps,
-    onChange: v => A.setDaily("steps", v),
-    placeholder: "steps",
-    dec: false,
-    small: true
-  })), t.k === "k" && React.createElement("div", {
-    style: {
-      width: 92
-    }
-  }, React.createElement(Num, {
-    value: dl.kcal,
-    onChange: v => A.setDaily("kcal", v),
-    placeholder: "kcal",
-    dec: false,
-    small: true
-  })), t.k === "p" && React.createElement("div", {
-    style: {
-      width: 92
-    }
-  }, React.createElement(Num, {
-    value: dl.protein,
-    onChange: v => A.setDaily("protein", v),
-    placeholder: "g",
-    dec: false,
-    small: true
-  })), t.k === "z" && React.createElement(SleepInput, {
+    placeholder: "— kg"
+  })), React.createElement(Tile, {
+    label: "Sleep",
+    ok: t("z").done,
+    sub: "7 h+"
+  }, React.createElement(SleepInput, {
     value: dl.sleep,
     onChange: v => A.setDaily("sleep", v)
-  }), t.k === "m" && React.createElement("div", {
-    style: {
-      width: 92
-    }
+  })), React.createElement(Tile, {
+    label: "Steps",
+    ok: t("s").done,
+    sub: `min ${ph.stepsMin / 1000}k`
   }, React.createElement(Num, {
+    bare: true,
+    value: dl.steps,
+    onChange: v => A.setDaily("steps", v),
+    placeholder: "—",
+    dec: false
+  })), React.createElement(Tile, {
+    label: "Calories",
+    ok: t("k").done,
+    sub: `/ ${targetKcal.toLocaleString()}`
+  }, React.createElement(Num, {
+    bare: true,
+    value: dl.kcal,
+    onChange: v => A.setDaily("kcal", v),
+    placeholder: "—",
+    dec: false
+  })), React.createElement(Tile, {
+    label: "Protein",
+    ok: t("p").done,
+    sub: `/ ${ph.protein} g`
+  }, React.createElement(Num, {
+    bare: true,
+    value: dl.protein,
+    onChange: v => A.setDaily("protein", v),
+    placeholder: "—",
+    dec: false
+  })), dowOf(ld) === 6 ? React.createElement(Tile, {
+    label: "Waist",
+    ok: t("m").done,
+    sub: phaseWeek && (phaseWeek - 1) % 4 === 0 ? "+ photos" : "Saturday"
+  }, React.createElement(Num, {
+    bare: true,
     value: waistToday,
     onChange: v => A.setWaistOn(ld, v),
-    placeholder: "cm",
-    small: true
-  }))))), lowIntake && React.createElement("div", {
+    placeholder: "— cm"
+  })) : React.createElement("div", {
+    className: "tile",
     style: {
-      fontSize: 12,
-      color: "var(--bad)",
-      marginTop: 10,
-      lineHeight: 1.6
-    }
-  }, "⚠ Too low today", dl.kcal != null && dl.kcal < 1400 ? ` — ${dl.kcal} kcal` : "", dl.protein != null && dl.protein < 140 ? ` · ${dl.protein} g protein` : "", ". Days this low cost muscle. Add a shake or a protein-rich meal — aim for at least 160 g protein."), highRefeed && React.createElement("div", {
-    style: {
-      fontSize: 12,
-      color: "var(--lo)",
-      marginTop: 10,
-      lineHeight: 1.6
-    }
-  }, "⚠ ", dl.kcal, " kcal — above the 2,500 refeed cap. One free meal, not a free day."), React.createElement(Comment, {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      color: dl.note ? "var(--acc)" : "var(--dim)",
+      fontSize: 13,
+      cursor: "pointer"
+    },
+    onClick: () => setShowNote(!showNote)
+  }, dl.note ? "✎ comment" : "＋ comment")), (showNote || dl.note || dowOf(ld) === 6) && React.createElement(Comment, {
     value: dl.note,
     onChange: A.setNote,
     label: "Comment on today",
-    placeholder: "How did today go? Energy, sleep, the session…"
-  })), isLift && React.createElement(LiftList, {
+    placeholder: "Energy, sleep, the session…",
+    startOpen: showNote
+  }), lowIntake && React.createElement("div", {
+    className: "note",
+    style: {
+      color: "var(--bad)"
+    }
+  }, "⚠ Too low today — add a shake or a protein meal (160 g+)."), highRefeed && React.createElement("div", {
+    className: "note",
+    style: {
+      color: "var(--lo)"
+    }
+  }, "⚠ ", dl.kcal, " kcal — over the 2,500 refeed cap.")), isLift && React.createElement(LiftList, {
     dayKey: dayKey,
     day: day,
     readOnly: preview,
     viewDate: date,
     exList: dayEx
-  }), A.isRefeed(date) && React.createElement(Card, {
+  }), !isLift && React.createElement("div", {
+    className: "note dim",
     style: {
-      borderColor: "var(--rf)55"
+      textAlign: "center"
     }
-  }, React.createElement(H, {
-    color: "var(--rf)"
-  }, "🍕 REFEED DAY"), React.createElement("div", {
-    className: "mu",
+  }, dayKey === "REFEED" ? "Rest day — no workout. Steps and sleep." : "No lifting — the park walk is the session."), A.isRefeed(date) && React.createElement("div", {
+    className: "note",
     style: {
-      fontSize: 13,
-      marginTop: 8,
-      lineHeight: 1.7
+      color: "var(--rf)",
+      textAlign: "center"
     }
-  }, ph.kcalFri.toLocaleString(), " kcal today. Eat normally, with one free meal (800–1,000 kcal, ~40 g protein)", isLift ? " — after training" : "", ". No extra cardio to earn it. Back to ", ph.kcalBase.toLocaleString(), " tomorrow.")), !isLift && React.createElement(Card, null, React.createElement(H, {
-    color: day.color
-  }, dayKey === "REFEED" ? "REST DAY" : "NO LIFTING TODAY"), React.createElement("div", {
-    className: "mu",
-    style: {
-      fontSize: 13,
-      marginTop: 8,
-      lineHeight: 1.7
-    }
-  }, dayKey === "REFEED" ? "Weekend rest day — no workout. Keep your steps normal and sleep well." : "Recovery day. The park walk is the session — keep it brisk but conversational.")), !preview && React.createElement(WalkCard, {
+  }, "🍕 Refeed: one free meal (800–1,000 kcal)", isLift ? " after training" : "", ", cap ~2,500."), !preview && React.createElement(WalkCard, {
     key: ld,
     walks: walks,
     dayKey: dayKey
-  }), preview && walkTarget > 0 && React.createElement(Card, null, React.createElement(H, {
-    color: "var(--wk)"
-  }, "WALK PLAN"), React.createElement("div", {
-    className: "mu",
+  }), preview && walkTarget > 0 && React.createElement(React.Fragment, null, React.createElement(Lbl, null, "WALK"), React.createElement("div", {
+    className: "tile wrow"
+  }, React.createElement("div", {
+    className: "wico"
+  }, "🚶"), React.createElement("div", {
     style: {
-      fontSize: 13,
-      marginTop: 8
+      fontSize: 13
     }
-  }, walkTarget, " min — ", isLift ? "treadmill after lifting, 5.5–6 km/h at 2–3% incline, HR ≤ 140" : "park, brisk 5–5.5 km/h")));
+  }, React.createElement("b", null, isLift ? "Treadmill" : "Park walk", " · ", walkTarget, " min"), React.createElement("div", {
+    className: "dim",
+    style: {
+      fontSize: 12
+    }
+  }, isLift ? "5.5–6 km/h · 2–3% · HR ≤ 140" : "5–5.5 km/h · HR ≤ 135")))));
 }
 function LiftList({
   dayKey,
@@ -2528,28 +2614,15 @@ function LiftList({
   const today = A.logDate;
   const showDate = readOnly ? viewDate : today;
   const [openEx, setOpenEx] = useState(null);
-  const [altOpen, setAltOpen] = useState(null);
+  const [panel, setPanel] = useState({});
   const exNotes = dayOf(D, showDate).exNotes || {};
-  return React.createElement(React.Fragment, null, React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "baseline",
-      padding: "0 2px"
-    }
-  }, React.createElement(H, null, "EXERCISES"), React.createElement("span", {
-    className: "mu",
-    style: {
-      fontSize: 11
-    }
-  }, isDeload ? "deload · half sets" : `load × ${Math.round(mult * 100)}%`)), React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 11,
-      marginTop: -6,
-      padding: "0 2px"
-    }
-  }, "Compounds: stop 1–3 reps short of failure · isolation: 0–1 rep short"), exList.map((ex, ei) => {
+  const togglePanel = (id, p) => setPanel(x => ({
+    ...x,
+    [id]: x[id] === p ? null : p
+  }));
+  return React.createElement(React.Fragment, null, React.createElement(Lbl, {
+    right: `${exList.length} exercises${isDeload ? " · ½ sets" : ""}`
+  }, "WORKOUT"), exList.map((ex, ei) => {
     const nS = A.setsFor(ex);
     const [rmin, rmax] = parseReps(ex.r);
     const entries = exHistory(D, ex.id);
@@ -2574,7 +2647,7 @@ function LiftList({
           w,
           dir: ""
         };
-        altHint = `estimated from your ${ex.orig.n} ${fmtKg(otop)} kg — adjust after set 1`;
+        altHint = "estimate";
       } else prog = null;
     }
     const target = prog ? prog.w : null;
@@ -2583,95 +2656,51 @@ function LiftList({
       length: nS
     }).filter((_, si) => (todaySets[si] || {}).done).length;
     const open = openEx === ei;
+    const mark = prog ? prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "coach" || prog.dir === "pin" ? " 📌" : "" : "";
+    const tline = bw ? `${ex.r}${/sec/.test(ex.r) ? "" : " reps"}` : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${ex.r}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
+    const pn = panel[ex.id];
     return React.createElement("div", {
-      className: "card flat",
+      className: "exc",
       key: ex.id,
       style: {
-        borderColor: done === nS ? "var(--ok)55" : "var(--line)"
+        borderColor: done === nS ? "color-mix(in srgb,var(--ok) 35%,transparent)" : undefined
       }
     }, React.createElement("div", {
-      className: "sechead",
-      onClick: () => setOpenEx(open ? null : ei),
-      style: {
-        alignItems: "flex-start"
-      }
+      className: "exh",
+      onClick: () => setOpenEx(open ? null : ei)
     }, React.createElement("div", {
       style: {
-        flex: 1,
         minWidth: 0
       }
     }, React.createElement("div", {
+      className: "exn"
+    }, ex.n), React.createElement("div", {
+      className: "ext",
       style: {
-        fontSize: 15,
-        fontWeight: 700
+        color: day.color
       }
-    }, ex.n), ex.orig && React.createElement("div", {
+    }, tline), ex.orig && React.createElement("div", {
       style: {
         fontSize: 11,
         color: "var(--lo)",
         marginTop: 2
       }
-    }, "⇄ today instead of ", ex.orig.n), React.createElement("div", {
-      className: "mu",
-      style: {
-        fontSize: 12,
-        marginTop: 2
-      }
-    }, nS, " × ", ex.r, " · rest ", ex.rest), !bw && React.createElement("div", {
-      style: {
-        fontSize: 12,
-        marginTop: 6,
-        color: day.color,
-        fontWeight: 600
-      }
-    }, ex.start && !entries.some(e => e.date >= A.P.start) ? `Start: ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""} × ${rmin}–${rmax}` : target ? `Target ${fmtKg(target)} kg${ex.bar ? " (+" + ex.bar + " kg bar)" : ""} × ${rmin}–${rmax}${prog.dir === "up" ? "  ↑ up from last time" : prog.dir === "down" ? "  ↓ eased — missed reps last time" : prog.dir === "coach" ? "  📌 coach-set for form" : prog.dir === "pin" ? "  📌 your pick" : ""}${altHint ? " · " + altHint : ""}` : "First time — start light, find a weight you can do for the top of the range"), last && React.createElement("div", {
+    }, "⇄ instead of ", ex.orig.n)), React.createElement("div", {
+      className: "dots"
+    }, Array.from({
+      length: nS
+    }).map((_, i) => React.createElement("i", {
+      key: i,
+      className: i < done ? "f" : ""
+    })))), open && React.createElement("div", {
+      className: "exb"
+    }, React.createElement("div", {
       className: "dim",
       style: {
         fontSize: 11,
-        marginTop: 3
+        marginBottom: 10
       }
-    }, "Last (", fmtD(last.date), "): ", sessionText(last))), React.createElement("div", {
-      style: {
-        textAlign: "right",
-        flexShrink: 0
-      }
-    }, React.createElement("div", {
-      style: {
-        fontSize: 13,
-        fontWeight: 700,
-        color: done === nS ? "var(--ok)" : "var(--mu)"
-      }
-    }, done, "/", nS), React.createElement("span", {
-      className: "chev dim",
-      style: {
-        fontSize: 12
-      }
-    }, open ? "▴" : "▾"))), open && React.createElement("div", {
-      className: "secbody"
-    }, !readOnly && React.createElement("div", {
-      style: {
-        marginTop: 4
-      }
-    }, React.createElement("div", {
-      className: "setgrid",
-      style: {
-        marginBottom: 6
-      }
-    }, React.createElement("span", null), React.createElement("span", {
-      className: "dim",
-      style: {
-        fontSize: 10,
-        textAlign: "center",
-        fontWeight: 700
-      }
-    }, bw ? "—" : "KG"), React.createElement("span", {
-      className: "dim",
-      style: {
-        fontSize: 10,
-        textAlign: "center",
-        fontWeight: 700
-      }
-    }, ex.n === "Plank" ? "SEC" : "REPS"), React.createElement("span", null)), Array.from({
+    }, last ? `Last ${fmtD(last.date)}: ${sessionText(last)}` : "No history yet", " · rest ", ex.rest), !readOnly && Array.from({
       length: nS
     }).map((_, si) => {
       const on = !!(todaySets[si] || {}).done;
@@ -2679,27 +2708,28 @@ function LiftList({
         w: null,
         r: null
       };
-      const phW = target != null ? fmtKg(target) : "";
       return React.createElement("div", {
         className: "setgrid",
         key: si,
         style: {
-          marginBottom: 8
+          marginBottom: 8,
+          gridTemplateColumns: "24px 1fr 1fr 42px"
         }
       }, React.createElement("span", {
-        style: {
-          fontSize: 12,
-          fontWeight: 700,
-          color: day.color
-        }
-      }, "S", si + 1), bw ? React.createElement("span", {
         className: "dim",
         style: {
-          textAlign: "center"
+          fontSize: 12,
+          fontWeight: 700
+        }
+      }, si + 1), bw ? React.createElement("span", {
+        className: "dim",
+        style: {
+          textAlign: "center",
+          fontSize: 12
         }
       }, "BW") : React.createElement(Num, {
         value: st.w,
-        placeholder: phW,
+        placeholder: target != null ? fmtKg(target) : "kg",
         onChange: v => A.setSet(ex.id, nS, si, {
           w: v
         })
@@ -2712,6 +2742,10 @@ function LiftList({
         })
       }), React.createElement("button", {
         className: "chk" + (on ? " on" : ""),
+        style: on ? {
+          background: "var(--ok)",
+          borderColor: "var(--ok)"
+        } : null,
         onClick: () => {
           const patch = {
             done: !on
@@ -2724,53 +2758,49 @@ function LiftList({
         }
       }, "✓"));
     }), React.createElement("div", {
-      className: "dim",
+      className: "mini"
+    }, React.createElement("a", {
+      className: pn === "form" ? "on" : "",
+      onClick: () => togglePanel(ex.id, "form")
+    }, "ⓘ Form"), !readOnly && (ex.orig || (ALTS[ex.id] || []).length > 0) && React.createElement("a", {
+      className: pn === "swap" ? "on" : "",
+      onClick: () => togglePanel(ex.id, "swap")
+    }, "⇄ Swap"), !readOnly && !bw && React.createElement("a", {
+      className: pn === "pin" || pinActive ? "on" : "",
+      onClick: () => togglePanel(ex.id, "pin")
+    }, "📌 Next time"), !readOnly && React.createElement("a", {
+      className: pn === "note" || exNotes[ex.id] ? "on" : "",
+      onClick: () => togglePanel(ex.id, "note")
+    }, exNotes[ex.id] ? "✎ Note" : "＋ Note")), pn === "form" && React.createElement("div", {
+      className: "sub mu"
+    }, ex.tip, altHint && React.createElement("div", {
       style: {
-        fontSize: 10,
-        marginBottom: 4
+        marginTop: 6,
+        color: "var(--lo)"
       }
-    }, "Tap ✓ to log the set. Empty fields fill with the target — edit if you did something different.")), React.createElement("div", {
+    }, "Weight estimated from your ", ex.orig.n, " — adjust after set 1."), React.createElement("div", {
       style: {
-        background: "var(--card2)",
-        borderRadius: 10,
-        padding: "10px 12px",
-        marginTop: 6
-      }
-    }, React.createElement("div", {
-      style: {
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: .8,
-        color: day.color,
-        marginBottom: 4
-      }
-    }, "FORM CUE"), React.createElement("div", {
-      className: "mu",
-      style: {
-        fontSize: 12,
-        lineHeight: 1.65
-      }
-    }, ex.tip), React.createElement("a", {
-      className: "lnk",
-      style: {
-        fontSize: 12,
-        display: "inline-block",
         marginTop: 8
-      },
+      }
+    }, React.createElement("a", {
+      className: "lnk",
       href: ytUrl(ex.n),
       target: "_blank",
       rel: "noopener noreferrer"
-    }, "▶ Watch a tutorial")), !readOnly && React.createElement("div", {
-      style: {
-        marginTop: 10
-      }
+    }, "▶ Watch a tutorial"))), pn === "swap" && React.createElement("div", {
+      className: "sub"
     }, ex.orig ? React.createElement("a", {
       className: "lnk",
+      onClick: () => {
+        A.setSub(ex.orig.id, null);
+        togglePanel(ex.id, "swap");
+      }
+    }, "↺ Back to ", ex.orig.n) : React.createElement(React.Fragment, null, React.createElement("div", {
+      className: "dim",
       style: {
-        fontSize: 12
-      },
-      onClick: () => A.setSub(ex.orig.id, null)
-    }, "↺ Back to ", ex.orig.n) : (ALTS[ex.id] || []).length > 0 && (altOpen === ex.id ? React.createElement("div", {
+        marginBottom: 8
+      }
+    }, "Machine busy or broken? Today only:"), React.createElement("div", {
       style: {
         display: "flex",
         gap: 6,
@@ -2779,33 +2809,20 @@ function LiftList({
     }, ALTS[ex.id].map(([aid]) => React.createElement("button", {
       key: aid,
       className: "btn sm",
-      onClick: () => {
-        A.setSub(ex.id, aid);
-        setAltOpen(null);
-      }
-    }, altDef(aid).n)), React.createElement("button", {
-      className: "ghost",
-      onClick: () => setAltOpen(null)
-    }, "cancel")) : React.createElement("a", {
-      className: "lnk",
-      style: {
-        fontSize: 12
-      },
-      onClick: () => setAltOpen(ex.id)
-    }, "⇄ Machine busy or broken? Use another exercise today")), !bw && React.createElement("div", {
+      onClick: () => A.setSub(ex.id, aid)
+    }, altDef(aid).n))))), pn === "pin" && React.createElement("div", {
+      className: "sub",
       style: {
         display: "flex",
         alignItems: "center",
-        gap: 8,
-        marginTop: 10
+        gap: 8
       }
     }, React.createElement("span", {
       className: "mu",
       style: {
-        fontSize: 12,
         flex: 1
       }
-    }, "📌 Next time use"), React.createElement("div", {
+    }, "Next time use"), React.createElement("div", {
       style: {
         width: 80
       }
@@ -2815,16 +2832,14 @@ function LiftList({
       onChange: v => A.setPin(ex.id, v),
       small: true
     })), React.createElement("span", {
-      className: "dim",
-      style: {
-        fontSize: 11
-      }
-    }, "kg")), React.createElement(Comment, {
+      className: "dim"
+    }, "kg")), pn === "note" && React.createElement(Comment, {
       value: exNotes[ex.id],
-      onChange: t => A.setExNote(ex.id, t),
-      label: "Comment on this exercise",
-      placeholder: "Form, feel, pain, setup…"
-    }))));
+      onChange: tx => A.setExNote(ex.id, tx),
+      label: "Note",
+      placeholder: "Form, feel, pain, setup…",
+      startOpen: true
+    })));
   }));
 }
 function WalkCard({
@@ -2833,87 +2848,94 @@ function WalkCard({
 }) {
   const A = useContext(Ctx);
   const {
-    D,
     cardioPlan,
-    latestKg,
-    phaseWeek
+    latestKg
   } = A;
-  const today = A.logDate;
   const lift = DAYS[dayKey].kind === "lift";
+  const [open, setOpen] = useState(false);
   const [type, setType] = useState(lift ? "Gym treadmill" : "Park walk");
   const [min, setMin] = useState(lift ? cardioPlan.lift : cardioPlan.park);
-  const [speed, setSpeed] = useState(5.5);
+  const [speed, setSpeed] = useState(lift ? 5.5 : 5.5);
   const [incl, setIncl] = useState(lift ? 2.5 : 0);
   const [hr, setHr] = useState(null);
   const target = dayKey === "REFEED" ? 0 : lift ? cardioPlan.lift : cardioPlan.park;
-  const rx = lift ? `${cardioPlan.lift} min on the treadmill after lifting · 5.5–6 km/h · incline 2–3% · use whichever setting keeps HR ≤ 140 (raise incline only once HR stays under 140)` : `${cardioPlan.park} min brisk park walk · 5–5.5 km/h · HR 105–135`;
   const est = walkKcal(latestKg, speed, incl, min);
   if (target === 0 && walks.length === 0) return null;
-  return React.createElement(Card, {
-    style: {
-      borderColor: "var(--wk)44"
-    }
-  }, React.createElement(H, {
-    color: "var(--wk)"
+  const doneMin = walks.reduce((a, w) => a + (w.min || 0), 0);
+  return React.createElement(React.Fragment, null, React.createElement(Lbl, {
+    right: target ? `${doneMin}/${target} min` : null
   }, "WALK"), React.createElement("div", {
-    className: "mu",
+    className: "tile",
     style: {
-      fontSize: 12,
-      marginTop: 6,
-      lineHeight: 1.6
+      borderColor: "color-mix(in srgb,var(--wk) 22%,transparent)"
     }
-  }, rx), walks.map(w => React.createElement("div", {
-    className: "row",
-    key: w.i
-  }, React.createElement("div", null, React.createElement("div", {
+  }, React.createElement("div", {
+    className: "wrow"
+  }, React.createElement("div", {
+    className: "wico"
+  }, "🚶"), React.createElement("div", {
     style: {
-      fontWeight: 600
+      flex: 1,
+      minWidth: 0
     }
-  }, w.type, " · ", w.min, " min"), React.createElement("div", {
+  }, React.createElement("div", {
+    style: {
+      fontWeight: 600,
+      fontSize: 14
+    }
+  }, lift ? "Treadmill" : "Park walk", " · ", target, " min"), React.createElement("div", {
     className: "dim",
     style: {
-      fontSize: 11
+      fontSize: 12
     }
-  }, w.speed ? `${w.speed} km/h` : "", w.incline ? ` · ${w.incline}%` : "", w.hr ? ` · ${w.hr} bpm` : "", w.kcal ? ` · ~${w.kcal} kcal` : ""), w.hr > 140 && React.createElement("div", {
+  }, lift ? "5.5–6 km/h · 2–3% · HR ≤ 140" : "5–5.5 km/h · HR ≤ 135")), React.createElement("button", {
+    className: "btn sm go",
+    onClick: () => setOpen(!open)
+  }, open ? "Close" : "Log")), walks.map(w => React.createElement("div", {
+    className: "row",
+    key: w.i,
     style: {
-      fontSize: 11,
-      color: "var(--lo)"
+      fontSize: 12
     }
-  }, "HR above 140 — next time drop the incline or speed a notch")), React.createElement("button", {
-    className: "ghost",
+  }, React.createElement("span", null, "✓ ", w.type, " · ", w.min, " min", w.speed ? ` · ${w.speed} km/h` : "", w.incline ? ` · ${w.incline}%` : "", w.hr ? React.createElement("span", {
+    style: {
+      color: w.hr > 140 ? "var(--lo)" : undefined
+    }
+  }, " · ", w.hr, " bpm") : ""), React.createElement("a", {
+    className: "dim",
+    style: {
+      cursor: "pointer"
+    },
     onClick: () => A.removeWalk(w.date, w.i)
-  }, "✕"))), React.createElement("div", {
+  }, "✕"))), open && React.createElement("div", {
     style: {
-      marginTop: 12,
-      background: "var(--card2)",
-      borderRadius: 12,
-      padding: 12
+      marginTop: 12
     }
   }, React.createElement("div", {
     style: {
       display: "flex",
-      gap: 8,
+      gap: 6,
       marginBottom: 10
     }
-  }, ["Park walk", "Gym treadmill", "Other"].map(t => React.createElement("button", {
-    key: t,
+  }, ["Park walk", "Gym treadmill", "Other"].map(tp => React.createElement("button", {
+    key: tp,
     className: "btn sm",
     onClick: () => {
-      setType(t);
-      if (t === "Park walk") setIncl(0);
+      setType(tp);
+      if (tp === "Park walk") setIncl(0);
     },
     style: {
-      borderColor: type === t ? "var(--wk)" : "var(--line)",
-      color: type === t ? "var(--wk)" : "var(--mu)",
-      flex: 1
+      flex: 1,
+      borderColor: type === tp ? "var(--wk)" : "var(--line)",
+      color: type === tp ? "var(--wk)" : "var(--mu)"
     }
-  }, t))), React.createElement("div", {
+  }, tp.replace("Gym ", "")))), React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "repeat(4,1fr)",
       gap: 8
     }
-  }, [["MIN", min, setMin, false], ["KM/H", speed, setSpeed, true], ["INCL %", incl, setIncl, true], ["AVG HR", hr, setHr, false]].map(([l, v, f, d]) => React.createElement("div", {
+  }, [["MIN", min, setMin, false], ["KM/H", speed, setSpeed, true], ["INCL %", incl, setIncl, true], ["HR", hr, setHr, false]].map(([l, v, f, d]) => React.createElement("div", {
     key: l
   }, React.createElement("div", {
     className: "dim",
@@ -2944,18 +2966,21 @@ function WalkCard({
     style: {
       color: "var(--tx)"
     }
-  }, est), " kcal net"), React.createElement("button", {
-    className: "btn primary sm",
+  }, est), " kcal"), React.createElement("button", {
+    className: "btn sm go",
     disabled: !num(min),
-    onClick: () => A.logWalk(clean({
-      type,
-      min,
-      speed,
-      incline: incl,
-      hr,
-      kcal: est
-    }))
-  }, "+ Log walk"))));
+    onClick: () => {
+      A.logWalk(clean({
+        type,
+        min,
+        speed,
+        incline: incl,
+        hr,
+        kcal: est
+      }));
+      setOpen(false);
+    }
+  }, "Save walk")))));
 }
 const fmtSleep = v => {
   const h = Math.floor(v),
@@ -2977,22 +3002,37 @@ function SleepInput({
     style: {
       display: "flex",
       gap: 4,
-      alignItems: "center",
-      width: 128
+      alignItems: "baseline"
     }
   }, React.createElement(Num, {
+    bare: true,
     value: h,
     onChange: v => set(v, m),
-    placeholder: "h",
+    placeholder: "—",
     dec: false,
-    small: true
-  }), React.createElement(Num, {
+    style: {
+      width: 34
+    }
+  }), React.createElement("span", {
+    className: "dim",
+    style: {
+      fontSize: 11
+    }
+  }, "h"), React.createElement(Num, {
+    bare: true,
     value: m,
     onChange: v => set(h, v),
-    placeholder: "min",
+    placeholder: "—",
     dec: false,
-    small: true
-  }));
+    style: {
+      width: 34
+    }
+  }), React.createElement("span", {
+    className: "dim",
+    style: {
+      fontSize: 11
+    }
+  }, "min"));
 }
 const loadStep = (ex, w) => ex.db ? w >= 40 ? 4 : 2 : w < 15 ? 1.25 : 2.5;
 function nextTarget(ex, hist, last, rmin, rmax, mult, today) {
@@ -3026,9 +3066,10 @@ function Comment({
   value,
   onChange,
   label,
-  placeholder
+  placeholder,
+  startOpen
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!startOpen);
   if (!open && !value) return React.createElement("div", {
     style: {
       marginTop: 10
@@ -3237,38 +3278,33 @@ function WeekScreen() {
   const days7 = Array.from({
     length: 7
   }, (_, i) => addDays(ws, i));
-  return React.createElement(React.Fragment, null, React.createElement(Card, {
+  return React.createElement(React.Fragment, null, React.createElement("div", {
+    className: "hero",
     style: {
-      borderColor: verdict.c + "66"
+      "--c": verdict.c,
+      display: "block",
+      marginTop: 6
     }
   }, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      letterSpacing: 1
-    }
-  }, "COACH CHECK"), React.createElement("div", {
     className: "h",
     style: {
       color: verdict.c,
-      fontSize: 24,
-      marginTop: 6
+      fontSize: 28
     }
   }, verdict.t), React.createElement("div", {
     className: "mu",
     style: {
       fontSize: 13,
-      marginTop: 8,
-      lineHeight: 1.65
+      marginTop: 6,
+      lineHeight: 1.6
     }
   }, verdict.b), React.createElement("div", {
     className: "dim",
     style: {
       fontSize: 11,
-      marginTop: 10
+      marginTop: 8
     }
-  }, "Based on the slope of your last 14 days of weigh-ins · target for this phase: ", ph.rate.ideal, " kg/wk")), React.createElement(Card, null, React.createElement("div", {
+  }, "14-day trend · target ", ph.rate.ideal, " kg/wk")), React.createElement(Card, null, React.createElement("div", {
     style: {
       display: "flex",
       justifyContent: "space-between",
@@ -3327,13 +3363,11 @@ function WeekScreen() {
         color: dd.color
       }
     }, dd.short));
-  }))), React.createElement(Card, null, React.createElement(H, {
-    color: "var(--acc)"
-  }, "THIS WEEK vs LAST"), React.createElement("div", {
-    style: {
-      marginTop: 8
-    }
-  }, rows.map(r => {
+  }))), React.createElement(Lbl, {
+    right: fmtD(from) + " – " + fmtD(to)
+  }, "VS LAST WEEK"), React.createElement("div", {
+    className: "g2"
+  }, rows.filter(r => r.label !== "Avg protein").map(r => {
     let delta = null,
       col = "var(--dim)";
     if (r.now != null && r.last != null) {
@@ -3341,42 +3375,16 @@ function WeekScreen() {
       const flat = Math.abs(delta) < (r.pct ? 0.5 : 0.05);
       col = flat || r.up === null ? "var(--mu)" : delta > 0 === r.up ? "var(--ok)" : "var(--bad)";
     }
-    const dTxt = delta == null ? "" : (delta > 0 ? "+" : "") + (r.pct ? delta.toFixed(0) + "%" : r.dec ? delta.toFixed(1) : Math.round(delta));
-    return React.createElement("div", {
-      className: "row",
-      key: r.label
-    }, React.createElement("div", null, React.createElement("div", {
-      style: {
-        fontWeight: 600
-      }
-    }, r.label), React.createElement("div", {
-      className: "dim",
-      style: {
-        fontSize: 11
-      }
-    }, "last: ", r.last != null ? r.fmt(r.last) : "—")), React.createElement("div", {
-      style: {
-        textAlign: "right"
-      }
-    }, React.createElement("div", {
-      style: {
-        fontSize: 18,
-        fontWeight: 700
-      }
-    }, r.now != null ? r.fmt(r.now) : "—", " ", React.createElement("span", {
-      className: "mu",
-      style: {
-        fontSize: 10,
-        fontWeight: 500
-      }
-    }, r.unit)), dTxt && React.createElement("span", {
-      className: "pill",
-      style: {
-        background: col + "22",
-        color: col
-      }
-    }, dTxt)));
-  }))), React.createElement(Sec, {
+    const dTxt = delta == null ? "" : (delta > 0 ? "▲ " : "▼ ") + (r.pct ? Math.abs(delta).toFixed(0) + "%" : r.dec ? Math.abs(delta).toFixed(1) : Math.abs(Math.round(delta)));
+    return React.createElement(Tile, {
+      key: r.label,
+      label: r.label.replace("Avg ", "").replace(/^./, c => c.toUpperCase()),
+      value: r.now != null ? r.fmt(r.now) : "—",
+      unit: r.unit.split(" ")[0] === "/" ? r.unit : r.unit.split(" ")[0],
+      sub: dTxt || (r.last != null ? "last " + r.fmt(r.last) : ""),
+      subColor: dTxt ? col : undefined
+    });
+  })), React.createElement(Lbl, null, "MORE"), React.createElement(Sec, {
     id: "roadmap",
     title: `${ph.weeks}-WEEK ROADMAP`,
     color: "var(--acc)",
@@ -3475,72 +3483,57 @@ function ProgressScreen() {
   const wymin = Math.floor(Math.min(...wy) - 1),
     wymax = Math.ceil(Math.max(...wy) + 1);
   const checks = ph.id === "cut" ? [[4, 97], [8, 94], [13, 91]] : [];
-  return React.createElement(React.Fragment, null, React.createElement(Card, null, React.createElement("div", {
+  return React.createElement(React.Fragment, null, React.createElement("div", {
+    className: "tile",
+    style: {
+      padding: 18,
+      marginTop: 6
+    }
+  }, React.createElement("div", {
+    className: "tt"
+  }, "Weight now"), React.createElement("div", {
     style: {
       display: "flex",
-      justifyContent: "space-between",
-      alignItems: "baseline"
+      alignItems: "baseline",
+      gap: 10,
+      marginTop: 6
     }
-  }, React.createElement(H, {
-    color: "var(--acc)"
-  }, "SCOREBOARD"), React.createElement("span", {
-    className: "mu",
+  }, React.createElement("span", {
+    className: "big2"
+  }, latestKg.toFixed(1)), React.createElement("span", {
+    className: "mu"
+  }, "kg"), React.createElement("span", {
     style: {
-      fontSize: 11
+      marginLeft: "auto",
+      color: "var(--ok)",
+      fontWeight: 700,
+      fontSize: 14
     }
-  }, "goal ", fmtKg(S.goalWeight), " kg · waist ≤ ", S.waistGoal, " cm")), React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8,
-      marginTop: 12
-    }
-  }, React.createElement(Stat, {
-    label: "NOW",
-    value: latestKg.toFixed(1),
-    unit: "kg"
-  }), React.createElement(Stat, {
-    label: ph.id === "cut" ? "LOST" : "GAINED",
-    value: (ph.id === "cut" ? lost : -lost).toFixed(1),
-    unit: "kg",
-    color: "var(--ok)"
-  }), React.createElement(Stat, {
-    label: "TO GO",
-    value: Math.abs(toGo).toFixed(1),
-    unit: "kg"
-  })), React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8,
-      marginTop: 8
-    }
-  }, React.createElement(Stat, {
-    label: "WAIST",
-    value: waistNow,
-    unit: "cm",
-    sub: `${S.waistBase - waistNow >= 0 ? "−" : "+"}${Math.abs(S.waistBase - waistNow).toFixed(1)} vs start`
-  }), React.createElement(Stat, {
-    label: "DAYS LEFT",
-    value: Math.max(0, diffDays(today, endDate)),
-    sub: `ends ${fmtD(endDate)}`
-  })), React.createElement("div", {
+  }, ph.id === "cut" ? "−" + Math.max(0, lost).toFixed(1) : "+" + Math.max(0, -lost).toFixed(1), " kg")), React.createElement("div", {
     style: {
       marginTop: 14
     }
   }, React.createElement(Bar, {
     pct: pct
-  }), React.createElement("div", {
+  })), React.createElement("div", {
     className: "dim",
     style: {
       fontSize: 11,
-      marginTop: 6
+      marginTop: 6,
+      display: "flex",
+      justifyContent: "space-between"
     }
-  }, Math.max(0, Math.round(pct)), "% of the way to goal weight"))), React.createElement(Card, null, React.createElement(H, null, "WEIGHT TREND"), React.createElement("div", {
-    className: "dim",
+  }, React.createElement("span", null, fmtKg(S.startWeight)), React.createElement("span", null, Math.abs(toGo).toFixed(1), " kg to go · ", Math.max(0, diffDays(today, endDate)), " days"), React.createElement("span", null, fmtKg(S.goalWeight)))), React.createElement("div", {
+    className: "tile"
+  }, React.createElement("div", {
+    className: "tt"
+  }, React.createElement("span", null, "Weight trend"), React.createElement("span", {
+    className: "dim"
+  }, "— plan · ● daily · ━ 7-day")), React.createElement("div", {
     style: {
-      fontSize: 11,
-      margin: "4px 0 8px"
+      height: 8
     }
-  }, "dots = daily · solid = 7-day average · dashed = plan path"), React.createElement(LineChart, {
+  }), React.createElement(LineChart, {
     xmin: x0,
     xmax: xEnd,
     ymin: ymin,
@@ -3562,13 +3555,20 @@ function ProgressScreen() {
       color: "var(--acc)",
       w: 2.5
     }]
-  })), React.createElement(Card, null, React.createElement(H, null, "WAIST TREND"), React.createElement("div", {
-    className: "dim",
+  })), React.createElement("div", {
+    className: "tile"
+  }, React.createElement("div", {
+    className: "tt"
+  }, React.createElement("span", null, "Waist"), React.createElement("span", null, React.createElement("b", {
     style: {
-      fontSize: 11,
-      margin: "4px 0 8px"
+      color: "var(--tx)",
+      fontSize: 15
     }
-  }, "start = estimated ", S.waistBase, " cm (your history average) until you log a real one"), React.createElement(LineChart, {
+  }, waistNow), " cm · goal ≤ ", S.waistGoal)), React.createElement("div", {
+    style: {
+      height: 8
+    }
+  }), React.createElement(LineChart, {
     xmin: x0,
     xmax: xEnd,
     ymin: wymin,
@@ -3602,7 +3602,7 @@ function ProgressScreen() {
       color: waistNow <= cm ? "var(--ok)" : "var(--mu)",
       border: "1px solid var(--line)"
     }
-  }, "wk ", wk, ": ≤ ", cm, " cm")))), React.createElement(Sec, {
+  }, "wk ", wk, ": ≤ ", cm, " cm")))), React.createElement(Lbl, null, "LOGS"), React.createElement(Sec, {
     id: "weightlog",
     title: "WEIGHT LOG",
     right: `${dws.length} days`,
@@ -3844,20 +3844,113 @@ function PlanScreen() {
   const fat = ph.fat,
     carb = Math.round((k - prot * 4 - fat * 9) / 4);
   const meals = f ? [["🌅 Breakfast", 25, "#fb923c"], ["☀️ Lunch", 30, "#60a5fa"], ["🌙 Dinner", 25, "#a78bfa"], ["🍎 Snack / shake", 20, "#34d399"]] : [["🌅 Breakfast", 25, "#fb923c"], ["☀️ Lunch", 30, "#60a5fa"], ["🌙 Dinner", 30, "#a78bfa"], ["🍎 Snack / shake", 15, "#34d399"]];
-  return React.createElement(React.Fragment, null, React.createElement(Card, {
-    style: {
-      borderColor: "var(--acc)55"
-    }
-  }, React.createElement(H, {
-    color: "var(--acc)"
-  }, ph.name, " PHASE"), React.createElement("div", {
+  return React.createElement(React.Fragment, null, (() => {
+    const segs = [["Cut", TL.cutStart, TL.cutEnd, "#2dd4bf"], ["Maintain", TL.bridgeStart, TL.bridgeEnd, "#60a5fa"], ["Bulk", TL.bulkStart, TL.bulkEnd, "#fb923c"]];
+    const tot = diffDays(TL.cutStart, TL.bulkEnd) + 1;
+    const pos = Math.max(0, Math.min(100, diffDays(TL.cutStart, today) / tot * 100));
+    return React.createElement("div", {
+      className: "tile",
+      style: {
+        padding: 16
+      }
+    }, React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "baseline"
+      }
+    }, React.createElement("span", {
+      className: "h",
+      style: {
+        fontSize: 22,
+        color: ph.color
+      }
+    }, ph.name), React.createElement("span", {
+      className: "dim",
+      style: {
+        fontSize: 11
+      }
+    }, "bulk starts ", fmtD(TL.bulkStart))), React.createElement("div", {
+      style: {
+        position: "relative",
+        display: "flex",
+        gap: 3,
+        marginTop: 12,
+        height: 8
+      }
+    }, segs.map(([n, a, b, c]) => React.createElement("div", {
+      key: n,
+      style: {
+        flex: diffDays(a, b) + 1,
+        background: c,
+        opacity: today >= a && today <= b ? 1 : .35,
+        borderRadius: 4
+      }
+    })), React.createElement("div", {
+      style: {
+        position: "absolute",
+        left: pos + "%",
+        top: -4,
+        width: 2,
+        height: 16,
+        background: "var(--tx)",
+        borderRadius: 1
+      }
+    })), React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 3,
+        marginTop: 6
+      }
+    }, segs.map(([n, a, b]) => React.createElement("div", {
+      key: n,
+      className: "dim",
+      style: {
+        flex: diffDays(a, b) + 1,
+        fontSize: 10,
+        whiteSpace: "nowrap",
+        overflow: "hidden"
+      }
+    }, n === "Maintain" ? "" : n + " · " + fmtD(a)))));
+  })(), React.createElement("div", {
+    className: "g2"
+  }, React.createElement(Tile, {
+    label: "Calories",
+    value: k.toLocaleString(),
+    sub: "refeed " + ph.kcalFri.toLocaleString()
+  }), React.createElement(Tile, {
+    label: "Protein",
+    value: ph.protein,
+    unit: "g",
+    sub: "daily"
+  }), React.createElement(Tile, {
+    label: "Steps",
+    value: ph.steps / 1000 + "k",
+    sub: "min " + ph.stepsMin / 1000 + "k"
+  }), React.createElement(Tile, {
+    label: "Sleep",
+    value: "7–9",
+    unit: "h",
+    sub: "logged daily"
+  })), React.createElement(Lbl, null, "MORE"), React.createElement(Sec, {
+    id: "phasecard",
+    title: ph.name + " PHASE",
+    right: ph.weeks + " wk"
+  }, React.createElement("div", {
     className: "mu",
     style: {
       fontSize: 13,
       margin: "6px 0 10px",
       lineHeight: 1.6
     }
-  }, ph.blurb), [["Started", fmtDL(P.start)], ["Length", ph.weeks + " weeks"], ["Start weight", fmtKg(P.startWeight) + " kg"], ["Goal weight", f ? fmtKg(P.goalWeight) + " kg by " + fmtDL(addDays(P.start, ph.weeks * 7 - 1)) : ph.id === "bridge" ? "hold " + fmtKg(P.startWeight) + " kg (±0.5)" : "~" + fmtKg(P.goalWeight) + " kg by " + fmtDL(TL.bulkEnd)], ["Waist goal", f ? "~" + P.waistGoal + " cm (long-term 82)" : "rise ≤ 2 cm (" + P.waistGoal + " cm max)"], ["Calories", `${k.toLocaleString()} · refeed ${ph.kcalFri.toLocaleString()} (${DAY_NAMES[S.refeedDow]} by default)`], ["Weekly average", Math.round((k * 6 + ph.kcalFri) / 7).toLocaleString() + " kcal"], ["Protein", ph.protein + " g / day"], ["Steps", ph.stepsMin / 1000 + "k minimum · " + ph.steps / 1000 + "k target"], ["Walking", f ? "~260 min / week from week 3" : "light"], ["Fibre (not tracked)", "Veg with 2 meals + oats, legumes or fruit daily"], ["Water", "3–4 L"], ["Sleep", "7–9 h (logged daily)"], ["Rate", ph.rate.ideal + " kg / week"]].map(([l, v]) => React.createElement("div", {
+  }, ph.blurb), React.createElement("div", {
+    className: "mu",
+    style: {
+      fontSize: 13,
+      margin: "6px 0 10px",
+      lineHeight: 1.6
+    }
+  }, ph.blurb), [["Started", fmtDL(P.start)], ["Length", ph.weeks + " weeks"], ["Start weight", fmtKg(P.startWeight) + " kg"], ["Goal weight", f ? fmtKg(P.goalWeight) + " kg by " + fmtDL(addDays(P.start, ph.weeks * 7 - 1)) : ph.id === "bridge" ? "hold " + fmtKg(P.startWeight) + " kg (±0.5)" : "~" + fmtKg(P.goalWeight) + " kg by " + fmtDL(TL.bulkEnd)], ["Waist goal", f ? "~" + P.waistGoal + " cm (long-term 82)" : "rise ≤ 2 cm (" + P.waistGoal + " cm max)"], ["Calories", `${k.toLocaleString()} · refeed ${ph.kcalFri.toLocaleString()} (${DAY_NAMES[S.refeedDow]} by default)`], ["Weekly average", Math.round((k * 6 + ph.kcalFri) / 7).toLocaleString() + " kcal"], ["Protein", ph.protein + " g / day"], ["Steps", ph.stepsMin / 1000 + "k minimum · " + ph.steps / 1000 + "k target"], ["Walking", f ? "~260 min / week from week 3" : "light"], ["Water", "3–4 L"], ["Sleep", "7–9 h (logged daily)"], ["Rate", ph.rate.ideal + " kg / week"]].map(([l, v]) => React.createElement("div", {
     className: "row",
     key: l
   }, React.createElement("span", {
