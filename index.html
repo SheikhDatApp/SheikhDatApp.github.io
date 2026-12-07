@@ -1749,6 +1749,8 @@ body{font-family:Inter,system-ui,sans-serif;color:var(--tx)}
 .field:focus,.num-input:focus{outline:none;border-color:var(--acc)}
 .num-input{background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:9px 6px;font-size:16px;width:100%;text-align:center;font-family:inherit;-moz-appearance:textfield}
 .num-input::-webkit-outer-spin-button,.num-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=date].field{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;font-size:15px;padding:10px 10px;min-height:44px}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
 .num-input::placeholder{color:#4a5160}
 .num-input.sm{padding:6px 4px;font-size:15px}
 .btn{border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
@@ -4182,7 +4184,7 @@ function PlanScreen() {
   }, "Everything is driven by these settings — start date, start weight and goal feed the charts, load multipliers and the roadmap."), React.createElement("div", {
     style: {
       display: "grid",
-      gridTemplateColumns: "1fr 1fr",
+      gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
       gap: 10
     }
   }, React.createElement("div", null, React.createElement("div", {
