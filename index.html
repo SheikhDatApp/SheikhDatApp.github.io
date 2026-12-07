@@ -78,10 +78,10 @@ const PHASES = {
     deload: [5, 9],
     kcalBase: 1850,
     kcalFri: 2250,
-    protein: 180,
+    protein: 170,
     fat: 60,
     fiber: 30,
-    steps: 12000,
+    steps: 10000,
     stepsMin: 10000,
     rate: {
       lo: -1.0,
@@ -98,7 +98,7 @@ const PHASES = {
       lift: 30,
       tag: "Full"
     },
-    blurb: "88.2 → 80 kg by 1 Feb 2027 (~0.63 kg/week). 1,850 kcal, 180 g protein, ~260 min walking a week, 4 lifts."
+    blurb: "88.2 → 80 kg by 1 Feb 2027 (~0.63 kg/week). 1,850 kcal, 170 g protein, ~260 min walking a week, 4 lifts."
   },
   bridge: {
     id: "bridge",
@@ -2244,7 +2244,7 @@ function TodayScreen() {
   } : phaseWeek === 0 ? {
     c: "var(--acc)",
     t: `${ph.name} starts ${fmtDL(A.P.start)}`,
-    b: `${DAYS[schedFor(A.P.start)].name} is day 1: 1,850 kcal and 180 g protein start that morning. Week 1 lifts at 90% of your best.`
+    b: `${DAYS[schedFor(A.P.start)].name} is day 1: 1,850 kcal and 170 g protein start that morning. Week 1 lifts at 90% of your best.`
   } : isDeload ? {
     c: "var(--lo)",
     t: "DELOAD WEEK — half the sets",
@@ -3153,7 +3153,7 @@ function coachVerdict(A) {
     if (rate <= -1.0) return {
       c: "var(--lo)",
       t: `Losing fast: ${r} kg/wk`,
-      b: "Faster than ~1 kg/week risks muscle. Add 150 kcal a day and make sure protein is 180 g."
+      b: "Faster than ~1 kg/week risks muscle. Add 150 kcal a day and make sure protein is 170 g."
     };
     if (rate <= -0.5) return {
       c: "var(--ok)",
@@ -3845,7 +3845,7 @@ function PlanScreen() {
     k = ph.kcalBase;
   const fat = ph.fat,
     carb = Math.round((k - prot * 4 - fat * 9) / 4);
-  const meals = f ? [["🌅 Breakfast", 25, "#fb923c"], ["☀️ Lunch", 30, "#60a5fa"], ["🌙 Dinner", 25, "#a78bfa"], ["🍎 Snack / shake", 20, "#34d399"]] : [["🌅 Breakfast", 25, "#fb923c"], ["☀️ Lunch", 30, "#60a5fa"], ["🌙 Dinner", 30, "#a78bfa"], ["🍎 Snack / shake", 15, "#34d399"]];
+  const meals = f ? [["🌅 Breakfast", 420, "#fb923c", 40, 25, 18, "3 eggs + egg whites, 1 bread, veg"], ["☀️ Lunch", 550, "#60a5fa", 50, 45, 17, "180 g chicken, 1 cup rice, salad + 1 tsp oil"], ["🌙 Dinner (before gym)", 520, "#a78bfa", 45, 50, 15, "170 g lean meat or fish, rice or potato, veg"], ["🥤 After gym", 360, "#34d399", 35, 40, 10, "Whey shake + banana or 3 dates"]] : [["🌅 Breakfast", 25, "#fb923c"], ["☀️ Lunch", 30, "#60a5fa"], ["🌙 Dinner", 30, "#a78bfa"], ["🍎 Snack / shake", 15, "#34d399"]];
   return React.createElement(React.Fragment, null, (() => {
     const segs = [["Cut", TL.cutStart, TL.cutEnd, "#2dd4bf"], ["Maintain", TL.bridgeStart, TL.bridgeEnd, "#60a5fa"], ["Bulk", TL.bulkStart, TL.bulkEnd, "#fb923c"]];
     const tot = diffDays(TL.cutStart, TL.bulkEnd) + 1;
@@ -4099,7 +4099,7 @@ function PlanScreen() {
     id: "meals",
     title: "MEAL SPLIT",
     color: "var(--up)"
-  }, meals.map(([n, p, c]) => React.createElement("div", {
+  }, meals.map(([n, p, c, mp, mc, mf, ex]) => React.createElement("div", {
     key: n,
     style: {
       background: "var(--card2)",
@@ -4116,13 +4116,25 @@ function PlanScreen() {
     style: {
       color: c
     }
-  }, n), React.createElement("b", null, Math.round(k * p / 100), " kcal · ", p, "%")), React.createElement("div", {
+  }, n), React.createElement("b", null, mp != null ? p : Math.round(k * p / 100), " kcal")), React.createElement("div", {
     className: "mu",
     style: {
       fontSize: 12,
       marginTop: 4
     }
-  }, "P ", f ? 45 : Math.round(prot * p / 100), " g · C ", Math.round(carb * p / 100), " g · F ", Math.round(fat * p / 100), " g")))), React.createElement(Sec, {
+  }, mp != null ? `P ${mp} g · C ${mc} g · F ${mf} g` : `P ${Math.round(prot * p / 100)} g · C ${Math.round(carb * p / 100)} g · F ${Math.round(fat * p / 100)} g`), ex && React.createElement("div", {
+    className: "dim",
+    style: {
+      fontSize: 11,
+      marginTop: 2
+    }
+  }, ex))), f && React.createElement("div", {
+    className: "dim",
+    style: {
+      fontSize: 11,
+      lineHeight: 1.6
+    }
+  }, "Most carbs sit around training. Rest days: same split; move the shake to the afternoon.")), React.createElement(Sec, {
     id: "refeed",
     title: "REFEED DAY",
     color: "var(--rf)",
