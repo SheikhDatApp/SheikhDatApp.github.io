@@ -1234,6 +1234,7 @@ function App() {
   const Dref = useRef(D);
   OVERRIDES = swapMap(D);
   const [view, setView] = useState("today");
+  const [planSheet, setPlanSheet] = useState(false);
   const [selDate, setSelDate] = useState(null);
   const [editDate, setEditDate] = useState(null);
   const logDate = editDate && editDate < today ? editDate : today;
@@ -1753,6 +1754,9 @@ function App() {
     });
   });
   const A = {
+    signOut: window._sb && user ? handleSignOut : null,
+    planSheet,
+    setPlanSheet,
     G,
     fatLoss,
     pinFor,
@@ -2008,7 +2012,7 @@ function App() {
       width: 8,
       height: 8
     }
-  })), window._sb && user && React.createElement("button", {
+  })), window._sb && user && view !== "plan" && React.createElement("button", {
     className: "ghost",
     style: {
       border: "none",
@@ -2016,7 +2020,24 @@ function App() {
       fontSize: 11
     },
     onClick: handleSignOut
-  }, "Sign out")))), React.createElement("main", {
+  }, "Sign out"), view === "plan" && React.createElement("button", {
+    className: "gear",
+    title: "Settings",
+    onClick: () => setPlanSheet(true)
+  }, React.createElement("svg", {
+    width: "17",
+    height: "17",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    viewBox: "0 0 24 24"
+  }, React.createElement("circle", {
+    cx: "12",
+    cy: "12",
+    r: "3"
+  }), React.createElement("path", {
+    d: "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+  })))))), React.createElement("main", {
     className: "main"
   }, view === "today" && React.createElement(TodayScreen, null), view === "week" && React.createElement(WeekScreen, null), view === "progress" && React.createElement(ProgressScreen, null), view === "plan" && React.createElement(PlanScreen, null)), React.createElement("nav", {
     className: "tabbar"
@@ -2120,6 +2141,18 @@ button.chip,a.chip{cursor:pointer}
 .btn.go{background:var(--wk);border-color:var(--wk);color:#062b1e}
 .big2{font-size:44px;font-weight:700;letter-spacing:-1px;line-height:1}
 .note{font-size:12px;line-height:1.6;margin-top:8px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:6px 0 4px;position:sticky;top:58px;z-index:6}
+.seg button{all:unset;text-align:center;padding:9px 0;border-radius:10px;font-size:12px;font-weight:600;color:var(--mu);cursor:pointer}
+.seg button.on{background:var(--card2);color:var(--tx)}
+.dbt.pday{background:var(--card);border:1px solid var(--line)}.dbt.pday.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card))}
+.exrow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.exrow:last-child{border:none}.exrow .mu{font-size:12px;white-space:nowrap}
+.ri{width:30px;height:30px;border-radius:9px;background:var(--card2);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;font-weight:700}
+.mealrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.mealrow:last-child{border:none}
+.phrow{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}.phrow:last-child{border:none}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:40}
+.sheetin{background:var(--card);border-top-left-radius:22px;border-top-right-radius:22px;width:100%;max-width:480px;margin:0 auto;padding:10px 18px 34px;max-height:88vh;overflow:auto}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;
 const Card = ({
   children,
@@ -4185,6 +4218,45 @@ function PlanScreen() {
   const fat = ph.fat,
     carb = Math.round((k - prot * 4 - fat * 9) / 4);
   const meals = ram ? [["🌇 Iftar", 700, "#fb923c", 55, 75, 22, "Dates + water + soup, then 150 g chicken or fish, 1 cup rice, salad"], ["🏋️ After training", 650, "#a78bfa", 60, 70, 18, "Train 1–2 h after iftar · lean meat + rice/potato, or shake + oats + banana"], ["🌙 Suhoor", 650, "#60a5fa", 55, 55, 25, "Eggs + labneh/cheese, oats or bread, laban · water through the night"]] : f ? [["🌅 Breakfast", 420, "#fb923c", 40, 25, 18, "3 eggs + egg whites, 1 bread, veg"], ["☀️ Lunch", 550, "#60a5fa", 50, 45, 17, "180 g chicken, 1 cup rice, salad + 1 tsp oil"], ["🌙 Dinner (before gym)", 520, "#a78bfa", 45, 50, 15, "170 g lean meat or fish, rice or potato, veg"], ["🥤 After gym", 360, "#34d399", 35, 40, 10, "Whey shake + banana or 3 dates"]] : [["🌅 Breakfast", 25, "#fb923c"], ["☀️ Lunch", 30, "#60a5fa"], ["🌙 Dinner", 30, "#a78bfa"], ["🍎 Snack / shake", 15, "#34d399"]];
+  const [tab, setTab] = useState(0);
+  const [daySel, setDaySel] = useState(dowOf(today));
+  const pid = A.phaseId === "minicut" ? "cut" : A.phaseId;
+  const kDay = SCHEDULE[daySel],
+    dd = DAYS[kDay];
+  const dayList = dd.kind === "lift" ? exFor(kDay, pid) : [];
+  const at = d => clockAt(S.bedtime, d);
+  const cp = A.cardioPlan;
+  const Rule = ({
+    i,
+    t,
+    d,
+    c
+  }) => React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 12,
+      padding: "10px 0",
+      borderBottom: "1px solid var(--line)"
+    }
+  }, React.createElement("div", {
+    className: "ri",
+    style: {
+      color: c
+    }
+  }, i), React.createElement("div", null, React.createElement("b", {
+    style: {
+      fontSize: 13
+    }
+  }, t), React.createElement("div", {
+    className: "mu",
+    style: {
+      fontSize: 12,
+      lineHeight: 1.5
+    }
+  }, d)));
+  const phases = [["Cut", "#2dd4bf", TL.cutStart, TL.cutEnd, "cut", `1,850 kcal · 10k steps`], ["Ramadan · gentle cut", "#a3e635", TL.ramStart, TL.ramEnd, "ramadan", "2,000 kcal · iftar / after training / suhoor · week 1 deload"], ...(TL.miniEnd ? [["Mini-cut", "#22d3ee", TL.eid, TL.miniEnd, "minicut", "until a Saturday waist ≤ " + S.waistGoal + " cm"]] : []), ["Maintain", "#60a5fa", TL.bridgeStart, TL.bridgeEnd, "bridge", "your measured maintenance"], ["Lean bulk", "#fb923c", TL.bulkStart, TL.bulkEnd, "bulk", "+275 kcal · +0.25–0.35 kg / week"]];
+  const wGap = Math.max(0, (S.waistBase || 100) - S.waistGoal),
+    wDone = gate.waist != null ? Math.max(0, Math.min(100, ((S.waistBase || 100) - gate.waist) / (wGap || 1) * 100)) : 0;
   return React.createElement(React.Fragment, null, (() => {
     const segs = [["Cut", TL.cutStart, TL.cutEnd, "#2dd4bf"], ["Ramadan", TL.ramStart, TL.ramEnd, "#a3e635"], ...(TL.miniEnd ? [["Mini-cut", TL.eid, TL.miniEnd, "#22d3ee"]] : []), ["Maintain", TL.bridgeStart, TL.bridgeEnd, "#60a5fa"], ["Bulk", TL.bulkStart, TL.bulkEnd, "#fb923c"]];
     const tot = diffDays(TL.cutStart, TL.bulkEnd) + 1;
@@ -4263,113 +4335,101 @@ function PlanScreen() {
       }
     }, gate.passed ? `✓ Waist goal reached — bulk from ${fmtD(TL.bulkStart)}` : `Bulk from ${fmtD(TL.bulkStart)} only once waist ≤ ${gate.goal} cm (now ${gate.waist ?? "—"})`));
   })(), React.createElement("div", {
-    className: "g2"
-  }, React.createElement(Tile, {
-    label: "Calories",
-    value: k.toLocaleString(),
-    sub: "refeed " + ph.kcalFri.toLocaleString()
-  }), React.createElement(Tile, {
-    label: "Protein",
-    value: ph.protein,
-    unit: "g",
-    sub: "daily"
-  }), React.createElement(Tile, {
-    label: "Steps",
-    value: ph.steps / 1000 + "k",
-    sub: "min " + ph.stepsMin / 1000 + "k"
-  }), React.createElement(Tile, {
-    label: "Sleep",
-    value: "7–9",
-    unit: "h",
-    sub: "logged daily"
-  })), React.createElement(Lbl, null, "MORE"), React.createElement(Sec, {
-    id: "phasecard",
-    title: ph.name + " PHASE",
-    right: ph.weeks + " wk"
+    className: "seg"
+  }, ["Train", "Eat", "Recover", "Phases"].map((t, i) => React.createElement("button", {
+    key: t,
+    className: tab === i ? "on" : "",
+    onClick: () => setTab(i)
+  }, t))), tab === 0 && React.createElement(React.Fragment, null, React.createElement("div", {
+    className: "dstrip"
+  }, WEEK_ORDER.map(dw => {
+    const d2 = DAYS[SCHEDULE[dw]];
+    return React.createElement("button", {
+      key: dw,
+      className: "dbt pday" + (dw === daySel ? " on" : ""),
+      style: {
+        "--c": d2.color
+      },
+      onClick: () => setDaySel(dw)
+    }, React.createElement("span", {
+      className: "n"
+    }, DAY_SHORT[dw]), React.createElement("span", {
+      style: {
+        fontSize: 10,
+        fontWeight: 700,
+        color: d2.color
+      }
+    }, d2.short));
+  })), React.createElement("div", {
+    className: "tile"
   }, React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "baseline",
+      marginBottom: 4
+    }
+  }, React.createElement("span", {
+    className: "h",
+    style: {
+      fontSize: 20,
+      color: dd.color
+    }
+  }, dd.name), React.createElement("span", {
+    className: "dim",
+    style: {
+      fontSize: 11
+    }
+  }, dayList.length ? dayList.length + " exercises" : "")), dayList.length ? dayList.map(e => React.createElement("div", {
+    key: e.id,
+    className: "exrow"
+  }, React.createElement("span", null, e.n), React.createElement("span", {
+    className: "mu"
+  }, A.isDeload ? Math.ceil(e.s / 2) : e.s, "×", e.r))) : React.createElement("div", {
     className: "mu",
     style: {
       fontSize: 13,
-      margin: "6px 0 10px",
-      lineHeight: 1.6
+      padding: "6px 0"
     }
-  }, ph.blurb), [["Started", fmtDL(P.start)], ["Length", ph.weeks + " weeks"], ["Start weight", fmtKg(P.startWeight) + " kg"], ["Goal weight", f ? fmtKg(S.goalWeight) + " kg by Eid (" + fmtD(TL.eid) + ")" : ph.id === "bridge" ? "hold " + fmtKg(P.startWeight) + " kg (±0.5)" : "~" + fmtKg(P.goalWeight) + " kg by " + fmtDL(TL.bulkEnd)], ["Waist goal", f ? "≤ " + S.waistGoal + " cm — unlocks the bulk" : "rise ≤ 2 cm (" + P.waistGoal + " cm max)"], ["Calories", `${k.toLocaleString()} · refeed ${ph.kcalFri.toLocaleString()} (${DAY_NAMES[S.refeedDow]} by default)`], ["Weekly average", Math.round((k * 6 + ph.kcalFri) / 7).toLocaleString() + " kcal"], ["Protein", ph.protein + " g / day"], ["Steps", ph.stepsMin / 1000 + "k minimum · " + ph.steps / 1000 + "k target"], ["Walking", ram ? "40 min after iftar ×2 + 15 after lifts" : f ? "~260 min / week" : "light"], ["Water", "3–4 L"], ["Rate", ph.rate.ideal + " kg / week"]].map(([l, v]) => React.createElement("div", {
-    className: "row",
-    key: l
-  }, React.createElement("span", {
-    className: "mu"
-  }, l), React.createElement("b", {
+  }, kDay === "REFEED" ? "Rest · steps only" : "Park walk " + cp.park + " min · 5–5.5 km/h")), React.createElement(Lbl, null, "RULES"), React.createElement("div", {
+    className: "tile",
     style: {
-      textAlign: "right"
+      padding: "4px 16px"
     }
-  }, v)))), React.createElement(Sec, {
-    id: "split",
-    title: "TRAINING SPLIT",
-    right: "4 days",
-    color: "var(--up)"
-  }, WEEK_ORDER.map(dw => {
-    const dd = DAYS[SCHEDULE[dw]];
-    return React.createElement("div", {
-      className: "row",
-      key: dw
-    }, React.createElement("b", {
-      style: {
-        width: 44
-      }
-    }, DAY_SHORT[dw]), React.createElement("b", {
-      style: {
-        color: dd.color,
-        flex: 1
-      }
-    }, dd.name), React.createElement("span", {
-      className: "mu",
-      style: {
-        fontSize: 11,
-        textAlign: "right",
-        maxWidth: 190
-      }
-    }, dd.kind === "lift" ? dd.ex.length + " exercises" : dd.focus));
-  }), React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 12,
-      lineHeight: 1.7,
-      marginTop: 10
-    }
-  }, [["Progression", "Top of the rep range on every set → up one step. 2+ sets below the range → down one step. The app does this for you."], ["Effort", "Compounds: stop 1–2 reps before failure. Isolation: 0–1. Clean reps only."], ["Rest", "2–3 min on compounds, 60–90 s on isolation."], ["Deloads", `This phase: week ${ph.deload.length ? ph.deload.join(" + ") : "—"}. Half the sets, same weights. Take one early if 2 of these hit in a week: 2+ lifts go ↓ · joints ache · under 6 h sleep most nights.`], ["Weekly sets", "Chest 8 · back 10 · side delts 8 · rear delts 6 · biceps 11 · triceps 11 · quads 13 · hamstrings 11 · glutes 8 · calves 8 · abs 6"]].map(([a, b]) => React.createElement("div", {
-    key: a,
-    style: {
-      display: "flex",
-      gap: 10,
-      marginBottom: 4
-    }
-  }, React.createElement("b", {
-    style: {
-      minWidth: 84,
-      color: "var(--mu)"
-    }
-  }, a), React.createElement("span", null, b)))), ["UA", "LA", "UB", "LB"].map(kk => React.createElement("div", {
-    key: kk,
-    style: {
-      marginTop: 12
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 11,
-      fontWeight: 700,
-      letterSpacing: 1,
-      color: DAYS[kk].color
-    }
-  }, DAYS[kk].name.toUpperCase()), DAYS[kk].ex.map(e => React.createElement("div", {
-    key: e.id,
-    className: e.only ? "dim" : "mu",
-    style: {
-      fontSize: 12,
-      padding: "3px 0"
-    }
-  }, e.n, " — ", e.s, " × ", e.r, e.only ? " · bulk only" : ""))))), React.createElement(Sec, {
+  }, React.createElement(Rule, {
+    i: "↑",
+    t: "Progression",
+    d: "Top of the range on every set → up a step. 2+ sets below → down. The app sets it."
+  }), React.createElement(Rule, {
+    i: "🎯",
+    t: "Effort",
+    d: "Compounds 1–2 reps left · isolation 0–1 · clean reps only"
+  }), React.createElement(Rule, {
+    i: "⏱",
+    t: "Rest",
+    d: "Compounds 2–3 min · isolation 60–90 s"
+  }), React.createElement(Rule, {
+    i: "½",
+    c: "var(--lo)",
+    t: "Deload · week " + (ph.deload.length ? ph.deload.join(" + ") : "—"),
+    d: "Half the sets, same weights. Early if 2 of: lifts ↓ · joints ache · under 6 h sleep"
+  })), React.createElement(Lbl, {
+    right: "~" + Math.round(cp.park * 2 + cp.lift * 4) + " min / week"
+  }, "WALKING"), React.createElement("div", {
+    className: "g2"
+  }, React.createElement(Tile, {
+    label: "Park ×2",
+    value: cp.park,
+    unit: "min",
+    sub: "5–5.5 km/h · HR ≤ 135"
+  }), React.createElement(Tile, {
+    label: "After lifts ×4",
+    value: cp.lift,
+    unit: "min",
+    sub: "5.5–6 km/h · 2–3%"
+  })), React.createElement(Sec, {
     id: "cardioplan",
-    title: "WALKING PLAN",
+    title: "Walking details",
     right: f ? "main fat-loss tool" : "light",
     color: "var(--wk)"
   }, React.createElement("div", {
@@ -4418,78 +4478,108 @@ function PlanScreen() {
       lineHeight: 1.7,
       marginTop: 10
     }
-  }, "Heart rate zones (age 27, max ≈ 191): easy zone 105–130, comfortable ceiling for incline walking ≈ 140. No strap? Talk test: full sentences. Estimated burn: flat 5.5 km/h ≈ 245 kcal/hour net, 5.5 km/h at 2.5% ≈ 350, at 4% ≈ 400 kcal/hour net at your weight. Your first treadmill walks hit 152–161 bpm — that's why the incline starts lower now.")), React.createElement(Sec, {
-    id: "macros",
-    title: `MACROS · ${k.toLocaleString()} KCAL`,
-    color: "#60a5fa"
-  }, [["Protein", prot + " g", prot * 4, "#fb923c", "4 meals of ~45 g (≈0.4 g/kg each)"], ["Carbs", carb + " g", carb * 4, "#60a5fa", "Around training — rice, oats, potato, fruit. Pick high-fibre sources to reach 30–38 g fibre."], ["Fat", fat + " g", fat * 9, "#34d399", "Never below 55 g — eggs, olive oil, nuts"]].map(([n, g, kc, c, note]) => React.createElement("div", {
-    key: n,
-    style: {
-      marginBottom: 14
-    }
+  }, "Heart rate zones (age 27, max ≈ 191): easy zone 105–130, comfortable ceiling for incline walking ≈ 140. No strap? Talk test: full sentences. Estimated burn: flat 5.5 km/h ≈ 245 kcal/hour net, 5.5 km/h at 2.5% ≈ 350, at 4% ≈ 400 kcal/hour net at your weight. Your first treadmill walks hit 152–161 bpm — that's why the incline starts lower now."))), tab === 1 && React.createElement(React.Fragment, null, React.createElement("div", {
+    className: "g2"
+  }, React.createElement(Tile, {
+    label: "Calories",
+    value: k.toLocaleString(),
+    sub: ph.kcalFri !== k ? "cheat-meal day " + ph.kcalFri.toLocaleString() : "every day"
+  }), React.createElement(Tile, {
+    label: "Protein",
+    value: ph.protein,
+    unit: "g",
+    sub: "floor 160 g"
+  })), React.createElement("div", {
+    className: "tile"
   }, React.createElement("div", {
     style: {
       display: "flex",
       justifyContent: "space-between",
-      marginBottom: 4
+      fontSize: 12
     }
-  }, React.createElement("b", {
-    style: {
-      color: c
-    }
-  }, n), React.createElement("span", null, g, " ", React.createElement("span", {
-    className: "dim"
-  }, "· ", kc, " kcal · ", Math.round(kc / k * 100), "%"))), React.createElement(Bar, {
-    pct: kc / k * 100,
-    color: c
-  }), React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 11,
-      marginTop: 4
-    }
-  }, note)))), React.createElement(Sec, {
-    id: "meals",
-    title: "MEAL SPLIT",
-    color: "var(--up)"
-  }, meals.map(([n, p, c, mp, mc, mf, ex]) => React.createElement("div", {
-    key: n,
-    style: {
-      background: "var(--card2)",
-      borderRadius: 12,
-      padding: "12px 14px",
-      marginBottom: 8
-    }
-  }, React.createElement("div", {
+  }, React.createElement("b", null, "Macros"), React.createElement("span", {
+    className: "mu"
+  }, "P ", prot, " · C ", carb, " · F ", fat)), React.createElement("div", {
     style: {
       display: "flex",
-      justifyContent: "space-between"
+      height: 10,
+      borderRadius: 6,
+      overflow: "hidden",
+      margin: "10px 0 8px"
     }
-  }, React.createElement("b", {
+  }, React.createElement("i", {
     style: {
-      color: c
+      flex: prot * 4,
+      background: "#fb923c"
     }
-  }, n), React.createElement("b", null, mp != null ? p : Math.round(k * p / 100), " kcal")), React.createElement("div", {
-    className: "mu",
+  }), React.createElement("i", {
     style: {
-      fontSize: 12,
-      marginTop: 4
+      flex: carb * 4,
+      background: "#60a5fa"
     }
-  }, mp != null ? `P ${mp} g · C ${mc} g · F ${mf} g` : `P ${Math.round(prot * p / 100)} g · C ${Math.round(carb * p / 100)} g · F ${Math.round(fat * p / 100)} g`), ex && React.createElement("div", {
+  }), React.createElement("i", {
+    style: {
+      flex: fat * 9,
+      background: "#34d399"
+    }
+  })), React.createElement("div", {
+    className: "dim",
+    style: {
+      fontSize: 11
+    }
+  }, "Yazio: Protein ", Math.round(prot * 4.1 / k * 100), "% · Carbs ", Math.round(carb * 4.1 / k * 100), "% · Fat ", 100 - Math.round(prot * 4.1 / k * 100) - Math.round(carb * 4.1 / k * 100), "% · never below 55 g fat")), React.createElement(Lbl, null, "MEALS"), React.createElement("div", {
+    className: "tile",
+    style: {
+      padding: "4px 16px"
+    }
+  }, meals.map(([n, p, c, mp, mc, mf, ex]) => {
+    const m = n.match(/^(\S+)\s+(.*)$/) || [n, "", n];
+    return React.createElement("div", {
+      key: n,
+      className: "mealrow"
+    }, React.createElement("div", {
+      className: "ri",
+      style: {
+        fontSize: 18
+      }
+    }, m[1]), React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, React.createElement("b", {
+      style: {
+        fontSize: 13
+      }
+    }, m[2]), ex && React.createElement("div", {
+      className: "dim",
+      style: {
+        fontSize: 11,
+        marginTop: 2
+      }
+    }, ex)), React.createElement("div", {
+      style: {
+        textAlign: "right",
+        fontSize: 13,
+        fontWeight: 700
+      }
+    }, mp != null ? p : Math.round(k * p / 100), React.createElement("div", {
+      className: "mu",
+      style: {
+        fontSize: 11,
+        fontWeight: 500
+      }
+    }, "P ", mp != null ? mp : Math.round(prot * p / 100))));
+  })), f && React.createElement("div", {
     className: "dim",
     style: {
       fontSize: 11,
-      marginTop: 2
+      lineHeight: 1.6,
+      margin: "0 2px"
     }
-  }, ex))), f && React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 11,
-      lineHeight: 1.6
-    }
-  }, ram ? "Every meal has 55–60 g protein. Drink 3 L+ water between iftar and suhoor. Cheat meal: at iftar, keep the day under 2,500." : "Most carbs sit around training. Rest days: same split; move the shake to the afternoon.")), React.createElement(Sec, {
+  }, ram ? "55–60 g protein each meal · 3 L+ water between iftar and suhoor." : "Most carbs sit around training. Rest days: same split, shake in the afternoon."), React.createElement(Sec, {
     id: "refeed",
-    title: "REFEED DAY",
+    title: "🍕 Cheat meal",
     color: "var(--rf)",
     right: `${ph.kcalFri.toLocaleString()} kcal`
   }, [["✅", "Eat normally all day — 2 solid meals + 1 free meal (800–1,000 kcal, dinner). Cap the day at ~2,500 kcal."], ["✅", "Still hit ~40 g protein in the free meal and 160 g+ for the day."], ["✅", `Default: ${DAY_NAMES[S.refeedDow]}. Move it for any week from the Today tab (🍕 Make this my refeed day) — your training days don't change. No extra cardio to 'earn' it.`], ["❌", "Don't turn it into a free-for-all day — one meal, not one day."], ["↩", "Saturday: straight back to plan."]].map(([i, t]) => React.createElement("div", {
@@ -4505,35 +4595,9 @@ function PlanScreen() {
       fontSize: 13,
       lineHeight: 1.6
     }
-  }, t)))), React.createElement(BulkPlan, null), React.createElement(Sec, {
-    id: "sleep",
-    title: "SLEEP & HEALTH",
-    color: "#818cf8",
-    right: "bed " + clockAt(S.bedtime, 0)
-  }, (() => {
-    const at = d => clockAt(S.bedtime, d);
-    return [["Bed", `${at(0)} → up ${at(8)} (8 h in bed, same times daily). Change it in Phase controls.`], ["Training", `Start by ${at(-3)} — finish 60+ min before bed.`], ["Caffeine", `Last one by ${at(-6)} (6 h before bed, incl. pre-workout).`], ["Room", "Dark (blackout/eye mask), cool, phone on Do Not Disturb."], ["Blood test", "Before the bulk: vitamin D, ferritin, lipids, HbA1c."], ["Basics", "2 fists of veg daily · 3 L water · 160 g+ protein & 1,600+ kcal every day."]];
-  })().map(([a, b]) => React.createElement("div", {
-    className: "row",
-    key: a,
-    style: {
-      alignItems: "flex-start"
-    }
-  }, React.createElement("b", {
-    style: {
-      minWidth: 84,
-      color: "#818cf8"
-    }
-  }, a), React.createElement("span", {
-    className: "mu",
-    style: {
-      fontSize: 12,
-      lineHeight: 1.6,
-      textAlign: "right"
-    }
-  }, b)))), React.createElement(Sec, {
+  }, t)))), React.createElement(Sec, {
     id: "supps",
-    title: "SUPPLEMENT STACK",
+    title: "💊 Supplements",
     right: "5",
     color: "#22d3ee"
   }, [["Dymatize ISO100 Hydrolyzed", "Post-workout in water; other days between meals.", "Bridges the gap to your protein target."], ["Thorne Creatine Powder", "3–5 g daily, any time.", "Strongest evidence of any supplement (ISSN). May add 0.5–1 kg of water early — not fat."], ["Thorne Vitamin D + K2", "With lunch or dinner, daily.", "Low vitamin D is common in the Gulf, more so sleeping through the mornings. Test before the bulk to set the dose."], ["Pure Encapsulations Magnesium Glycinate", "30–60 min before bed.", "Optional. Weak evidence; keep it if it helps you sleep."], ["Thorne ALCAR", "500 mg, 60–90 min before training.", "Optional. Weak evidence for fat loss — the first one to drop to save money."]].map(([n, w, d]) => React.createElement("div", {
@@ -4561,11 +4625,177 @@ function PlanScreen() {
       marginTop: 6,
       color: "var(--tx)"
     }
-  }, "⏰ ", w)))), React.createElement(Sec, {
-    id: "phase",
-    title: "PHASE CONTROLS",
-    color: "var(--lo)"
+  }, "⏰ ", w))))), tab === 2 && React.createElement(React.Fragment, null, React.createElement("div", {
+    className: "g2"
+  }, React.createElement(Tile, {
+    label: "Bed",
+    value: at(0),
+    sub: "up " + at(8) + " · 8 h"
+  }), React.createElement(Tile, {
+    label: "Train by",
+    value: at(-3),
+    sub: "60+ min before bed"
+  }), React.createElement(Tile, {
+    label: "Last caffeine",
+    value: at(-6),
+    sub: "6 h before bed"
+  }), React.createElement(Tile, {
+    label: "Steps",
+    value: ph.steps / 1000 + "k",
+    sub: "min " + ph.stepsMin / 1000 + "k"
+  })), React.createElement("div", {
+    className: "tile",
+    style: {
+      padding: "4px 16px"
+    }
+  }, React.createElement(Rule, {
+    i: "🌑",
+    t: "Room",
+    d: "Dark (blackout / eye mask), cool, phone on Do Not Disturb"
+  }), React.createElement(Rule, {
+    i: "💧",
+    t: "Basics",
+    d: "3 L water · 2 fists of veg · 160 g+ protein & 1,600+ kcal every day"
+  }), React.createElement(Rule, {
+    i: "🩸",
+    t: "Blood test before the bulk",
+    d: "Vitamin D · ferritin · lipids · HbA1c"
+  })), React.createElement("div", {
+    className: "dim",
+    style: {
+      fontSize: 11,
+      margin: "0 2px"
+    }
+  }, "Times follow your bedtime — change it with ⚙ (top right).")), tab === 3 && React.createElement(React.Fragment, null, React.createElement("div", {
+    className: "tile",
+    style: {
+      padding: "4px 16px"
+    }
+  }, phases.map(([n, c, a, b, id, d]) => {
+    const cur = A.phaseId === id;
+    return React.createElement("div", {
+      key: n,
+      className: "phrow",
+      style: cur ? {
+        background: c + "12",
+        margin: "0 -16px",
+        padding: "12px 16px"
+      } : null
+    }, React.createElement("span", {
+      style: {
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        background: c,
+        marginTop: 4,
+        flexShrink: 0
+      }
+    }), React.createElement("div", null, React.createElement("b", {
+      style: {
+        fontSize: 13
+      }
+    }, n, cur ? " · now" : ""), cur && A.phaseWeek >= 1 && React.createElement("span", {
+      className: "chip",
+      style: {
+        "--c": c,
+        marginLeft: 6
+      }
+    }, "WK ", A.phaseWeek, "/", ph.weeks), React.createElement("div", {
+      className: "mu",
+      style: {
+        fontSize: 12,
+        marginTop: 2,
+        lineHeight: 1.5
+      }
+    }, fmtD(a), id === "bulk" ? "" : " → " + fmtD(b), " · ", d)));
+  })), React.createElement("div", {
+    className: "tile",
+    style: {
+      borderColor: gate.passed ? "color-mix(in srgb,var(--ok) 40%,transparent)" : "color-mix(in srgb,#fb923c 35%,transparent)"
+    }
   }, React.createElement("div", {
+    className: "tt"
+  }, "Bulk unlock"), React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "baseline",
+      gap: 8,
+      marginTop: 4
+    }
+  }, React.createElement("span", {
+    className: "tv"
+  }, gate.waist ?? "—"), React.createElement("span", {
+    className: "dim",
+    style: {
+      fontSize: 12
+    }
+  }, gate.passed ? "cm · ✓ unlocked" : "cm now → needs ≤ " + gate.goal)), React.createElement("div", {
+    style: {
+      height: 6,
+      borderRadius: 4,
+      background: "var(--card2)",
+      margin: "10px 0 8px",
+      overflow: "hidden"
+    }
+  }, React.createElement("i", {
+    style: {
+      display: "block",
+      height: "100%",
+      width: (gate.passed ? 100 : wDone) + "%",
+      background: gate.passed ? "var(--ok)" : "#fb923c"
+    }
+  })), React.createElement("div", {
+    className: "dim",
+    style: {
+      fontSize: 11
+    }
+  }, gate.passed ? "Bulk starts " + fmtDL(TL.bulkStart) + " after 2 weeks at maintenance." : "If the waist isn't there by Eid, a mini-cut continues week by week.")), React.createElement(Sec, {
+    id: "phasecard",
+    title: "Phase details · " + ph.name.toLowerCase(),
+    right: ph.weeks + " wk"
+  }, React.createElement("div", {
+    className: "mu",
+    style: {
+      fontSize: 13,
+      margin: "6px 0 10px",
+      lineHeight: 1.6
+    }
+  }, ph.blurb), [["Started", fmtDL(P.start)], ["Length", ph.weeks + " weeks"], ["Start weight", fmtKg(P.startWeight) + " kg"], ["Goal weight", f ? fmtKg(S.goalWeight) + " kg by Eid (" + fmtD(TL.eid) + ")" : ph.id === "bridge" ? "hold " + fmtKg(P.startWeight) + " kg (±0.5)" : "~" + fmtKg(P.goalWeight) + " kg by " + fmtDL(TL.bulkEnd)], ["Waist goal", f ? "≤ " + S.waistGoal + " cm — unlocks the bulk" : "rise ≤ 2 cm (" + P.waistGoal + " cm max)"], ["Calories", `${k.toLocaleString()} · refeed ${ph.kcalFri.toLocaleString()} (${DAY_NAMES[S.refeedDow]} by default)`], ["Weekly average", Math.round((k * 6 + ph.kcalFri) / 7).toLocaleString() + " kcal"], ["Protein", ph.protein + " g / day"], ["Steps", ph.stepsMin / 1000 + "k minimum · " + ph.steps / 1000 + "k target"], ["Walking", ram ? "40 min after iftar ×2 + 15 after lifts" : f ? "~260 min / week" : "light"], ["Water", "3–4 L"], ["Rate", ph.rate.ideal + " kg / week"]].map(([l, v]) => React.createElement("div", {
+    className: "row",
+    key: l
+  }, React.createElement("span", {
+    className: "mu"
+  }, l), React.createElement("b", {
+    style: {
+      textAlign: "right"
+    }
+  }, v)))), React.createElement(BulkPlan, null)), A.planSheet && React.createElement("div", {
+    className: "sheet",
+    onClick: e => {
+      if (e.target === e.currentTarget) A.setPlanSheet(false);
+    }
+  }, React.createElement("div", {
+    className: "sheetin"
+  }, React.createElement("div", {
+    className: "grab"
+  }), React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      marginBottom: 6
+    }
+  }, React.createElement("span", {
+    className: "h",
+    style: {
+      fontSize: 22
+    }
+  }, "Settings"), React.createElement("button", {
+    className: "ghost",
+    style: {
+      marginLeft: "auto"
+    },
+    onClick: () => A.setPlanSheet(false)
+  }, "Done")), React.createElement("div", {
     className: "mu",
     style: {
       fontSize: 12,
@@ -4820,7 +5050,18 @@ function PlanScreen() {
       marginTop: 6,
       lineHeight: 1.6
     }
-  }, "Adjust after the moon sighting. The cut ends the day before; the waist goal decides when the bulk starts."))));
+  }, "Adjust after the moon sighting. The cut ends the day before; the waist goal decides when the bulk starts.")), A.signOut && React.createElement("button", {
+    className: "btn",
+    style: {
+      width: "100%",
+      marginTop: 18,
+      color: "var(--bad)"
+    },
+    onClick: () => {
+      A.setPlanSheet(false);
+      A.signOut();
+    }
+  }, "Sign out"))));
 }
 function BulkPlan() {
   const A = useContext(Ctx);
