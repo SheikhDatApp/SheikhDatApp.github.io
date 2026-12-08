@@ -1,0 +1,7 @@
+{
+  "name": "recomp-tracker-src",
+  "private": true,
+  "description": "Source for the Recomp tracker (index.html in the repo root)",
+  "scripts": { "build": "node build.js" },
+  "devDependencies": { "@babel/core": "^8.1.5", "@babel/preset-react": "^8.1.5" }
+}

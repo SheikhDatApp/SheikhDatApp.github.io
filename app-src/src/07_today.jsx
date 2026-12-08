@@ -1,0 +1,333 @@
+// ============================================================
+// TODAY
+// ============================================================
+function TodayScreen() {
+  const A = useContext(Ctx);
+  const { D, today, S, ph, phaseWeek, isDeload, mult, phaseDone, cardioPlan, selDate, setSelDate, editDate, setEditDate, logDate } = A;
+  const [wOff, setWOff] = useState(0);
+  const date = selDate || today;
+  const editing = date !== today && editDate === date && date < today;
+  const preview = date !== today && !editing;
+  const pick = d => { setSelDate(d === today ? null : d); setEditDate(null); setSwapOpen(false); };
+  const [swapOpen, setSwapOpen] = useState(false);
+  const dow = dowOf(date);
+  const dayKey = schedFor(date); const day = DAYS[dayKey];
+  const isLift = day.kind === "lift";
+  const dayEx = isLift ? A.exListFor(dayKey, editing ? date : date) : [];
+
+  // calendar week strip (Sat → Fri) containing today
+  const sat = addDays(today, -((dowOf(today) + 1) % 7) - 7 * wOff);
+  const strip = Array.from({ length: 7 }, (_, i) => addDays(sat, i));
+
+  const ld = editing ? date : today; // the day being logged
+  const dl = dayOf(D, ld);
+  const waistToday = (measurementList(D).find(m => m.date === ld) || {}).waist;
+  const todayW = dl.weight;
+  const targetKcal = A.kcalFor(ld);
+  const walks = (dl.walks || []).map((w, i) => ({ ...w, i, date: ld }));
+  const walkMin = walks.reduce((a, w) => a + (w.min || 0), 0);
+  const walkTarget = dayKey === "WALK" ? cardioPlan.park : dayKey === "REFEED" ? 0 : cardioPlan.lift;
+  const totalSets = isLift ? dayEx.reduce((a, e) => a + A.setsFor(e), 0) : 0;
+  const doneSets = isLift ? dayEx.reduce((a, e, ei) => a + Array.from({ length: A.setsFor(e) }).filter((_, si) => (A.setsOn(ld, e.id)[si] || {}).done).length, 0) : 0;
+
+  const todos = [
+    { k: "w", label: "Morning weigh-in", done: !!num(todayW) },
+    { k: "z", label: "Sleep 7 h+", done: (dl.sleep || 0) >= 7, sub: dl.sleep ? `${fmtSleep(dl.sleep)} last night` : "last night · hours + minutes" },
+    ...(isLift ? [{ k: "l", label: `Lift — ${day.name}`, done: totalSets > 0 && doneSets >= totalSets - 1, sub: `${doneSets}/${totalSets} sets` }] : []),
+    ...(walkTarget > 0 ? [{ k: "c", label: dayKey === "WALK" || dayKey === "REFEED" ? "Park walk" : "Post-lift treadmill walk", done: walkMin >= walkTarget * 0.9, sub: `${walkMin}/${walkTarget} min` }] : []),
+    { k: "s", label: "Steps", done: (num(dl.steps) || 0) >= ph.stepsMin, sub: `${num(dl.steps) || 0} · min ${ph.stepsMin / 1000}k, target ${ph.steps / 1000}k` },
+    { k: "k", label: "Calories on target", done: !!num(dl.kcal) && Math.abs(num(dl.kcal) - targetKcal) <= 150, sub: `${num(dl.kcal) || "—"}/${targetKcal}` },
+    { k: "p", label: "Protein", done: (num(dl.protein) || 0) >= ph.protein - 10, sub: `${num(dl.protein) || 0}/${ph.protein} g` },
+    ...(dowOf(ld) === 6 ? [{ k: "m", label: "Waist measurement (Saturday)", done: waistToday != null, sub: phaseWeek && (phaseWeek - 1) % 4 === 0 ? "Photo week too: front, side, back" : "Navel level, relaxed, end of exhale" }] : []),
+  ];
+  const doneCount = todos.filter(t => t.done).length;
+  const lowIntake = (dl.kcal != null && dl.kcal < 1600) || (dl.protein != null && dl.protein < 160); // daily floors
+  const highRefeed = A.isRefeed(ld) && dl.kcal != null && dl.kcal > 2500;
+  // a lift day in the last 3 days with nothing logged → offer to do it today (only on a non-lift day)
+  const missed = (() => {
+    if (preview || editing || isLift) return null;
+    for (let i = 1; i <= 3; i++) { const d = addDays(today, -i); const k = schedFor(d);
+      if (d >= A.P.start && DAYS[k].kind === "lift" && !liftedOn(D, d) && !dayOf(D, d).missedOk) return { d, k }; }
+    return null;
+  })();
+  const weekHasChanges = strip.some(d => OVERRIDES[d] || dayOf(D, d).refeed);
+
+  const banner = phaseDone ? { c: "var(--lo)", t: `${ph.name} phase complete`, b: phaseWeek > ph.weeks ? "Time for the final measurements, then decide: extend or start the next phase (Plan tab)." : "" }
+    : phaseWeek === 0 ? { c: "var(--acc)", t: `${ph.name} starts ${fmtDL(A.P.start)}`, b: `${DAYS[schedFor(A.P.start)].name} is day 1: 1,850 kcal and 170 g protein start that morning. Week 1 lifts at 90% of your best.` }
+    : isDeload ? { c: "var(--lo)", t: "DELOAD WEEK — half the sets", b: "Recovery week. Same exercises and normal weights, but about half the sets, and stop 2–3 reps short of failure. Keeping the weights heavy holds onto muscle. Walking and calories stay." }
+    : mult < 1 && ph.id === "cut" ? { c: "var(--acc)", t: `WEEK ${phaseWeek} — loads at ${Math.round(mult * 100)}%`, b: "Still rebuilding after the break. Full loads from next week." }
+    : null;
+
+  const ringPct = ((todos.filter(x => x.k !== "l" && x.done).length + (isLift && totalSets ? Math.min(1, doneSets / totalSets) : 0)) / todos.length) * 100;
+  const tags = [];
+  if (phaseWeek === 0) tags.push([`${ph.name} starts ${fmtD(A.P.start)}`, "var(--acc)"]);
+  else if (phaseDone) tags.push(["Phase complete", "var(--lo)"]);
+  if (isLift && isDeload) tags.push(["½ sets", "var(--lo)"]);
+  else if (isLift && mult < 1) tags.push([`loads ${Math.round(mult * 100)}%`, "var(--acc)"]);
+  tags.push([A.kcalFor(date).toLocaleString() + " kcal", A.isRefeed(date) ? "var(--rf)" : "var(--acc)"]);
+  tags.push([ph.protein + " g", "var(--acc)"]);
+  const t = k => todos.find(x => x.k === k) || {};
+  const [showNote, setShowNote] = useState(false);
+  const [dayMenu, setDayMenu] = useState(false);
+
+  return (
+    <>
+      {/* week strip */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, marginTop: 2 }}>
+        <a className="mu" style={{ cursor: "pointer", padding: "2px 4px" }} onClick={() => setWOff(wOff + 1)}>‹</a>
+        <span className="dim">{wOff === 0 ? "This week" : wOff === 1 ? "Last week" : wOff + " weeks ago"}{weekHasChanges && <span> · <a className="lnk" style={{ textDecoration: "none" }} onClick={() => A.resetWeek(strip)}>↺ reset</a></span>}</span>
+        <a className="mu" style={{ cursor: "pointer", padding: "2px 4px", visibility: wOff > 0 ? "visible" : "hidden" }} onClick={() => setWOff(Math.max(0, wOff - 1))}>›</a>
+      </div>
+      <div className="dstrip">
+        {strip.map(d => { const k = schedFor(d); const dd = DAYS[k]; const done = dd.kind === "lift" ? liftedOn(D, d) : walkMinIn(D, d, d) > 0;
+          return (
+            <button key={d} className={"dbt" + (d === date ? " on" : "") + (d === today ? " t" : "")} onClick={() => pick(d)}>
+              {OVERRIDES[d] && <span className="ml">⇄</span>}
+              {A.isRefeed(d) ? <span className="mk">🍕</span> : done && <span className="mk" style={{ color: "var(--ok)" }}>✓</span>}
+              <span className="n">{DAY_SHORT[dowOf(d)]}</span><span className="x">{U(d).getUTCDate()}</span><span className="k" style={{ background: dd.color }} />
+            </button>
+          ); })}
+      </div>
+
+      {missed && <div className="tile" style={{ borderColor: "color-mix(in srgb,var(--lo) 40%,transparent)", display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ flex: 1, fontSize: 13 }}><b>Missed {DAYS[missed.k].name}</b><span className="dim"> · {fmtDL(missed.d)}</span></div>
+        <button className="btn sm primary" onClick={() => A.swapDays(missed.d, today)}>Do today</button>
+        <button className="ghost" onClick={() => A.dismissMissed(missed.d)}>Skip</button>
+      </div>}
+
+      {/* hero */}
+      <div className="hero" style={{ "--c": day.color, marginTop: 4 }}>
+        {!preview ? <Ring pct={ringPct} /> : <div className="ring" style={{ display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30 }}>{day.kind === "lift" ? "🏋️" : dayKey === "WALK" ? "🚶" : "😴"}</div>}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: editing ? "var(--lo)" : "var(--dim)" }}>{editing ? "✎ LOGGING · " : preview ? "PREVIEW · " : ""}{DAY_NAMES[dow].toUpperCase()} {fmtD(date).toUpperCase()}</div>
+          <div className="h" style={{ fontSize: 34, color: day.color, marginTop: 2 }}>{day.name}</div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+            {tags.map(([x, c]) => <span key={x} className="chip" style={{ "--c": c }}>{x}</span>)}
+            {OVERRIDES[date] && <a className="chip" style={{ "--c": "var(--lo)" }} onClick={() => A.resetDay(date)}>⇄ {fmtD(OVERRIDES[date].with)} · undo</a>}
+            {A.refeedMoved(date) && <a className="chip" style={{ "--c": "var(--rf)" }} onClick={() => A.resetRefeed(date)}>🍕 moved · undo</a>}
+          </div>
+        </div>
+        <a className="mu" style={{ alignSelf: "flex-start", cursor: "pointer", fontSize: 18, padding: "0 2px" }} onClick={() => setDayMenu(!dayMenu)}>⋯</a>
+      </div>
+      {(date !== today || dayMenu) && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {date !== today && <button className="btn sm" onClick={() => { setSelDate(null); setEditDate(null); setWOff(0); }}>↩ Today</button>}
+          {date < today && !editing && <button className="btn sm primary" onClick={() => setEditDate(date)}>✎ Log this day</button>}
+          {editing && <button className="btn sm" onClick={() => setEditDate(null)}>✓ Done</button>}
+          {dayMenu && date >= addDays(today, -7) && <button className="btn sm" onClick={() => setSwapOpen(!swapOpen)}>⇄ Switch day</button>}
+          {dayMenu && date >= addDays(today, -7) && !A.isRefeed(date) && <button className="btn sm" onClick={() => { A.setRefeed(date); setDayMenu(false); }}>🍕 Refeed here</button>}
+        </div>
+      )}
+      {swapOpen && (
+        <div className="tile">
+          <div className="dim" style={{ fontSize: 11, marginBottom: 8 }}>Swap {day.name} with:</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6 }}>
+            {Array.from({ length: 11 }, (_, i) => addDays(date, i - 3)).filter(d => d !== date).map(d => { const dd = DAYS[schedFor(d)];
+              return <button key={d} className="dbt" style={{ background: "var(--card2)" }} onClick={() => { A.swapDays(date, d); setSwapOpen(false); setDayMenu(false); }}><span className="n">{DAY_SHORT[dowOf(d)]} {U(d).getUTCDate()}</span><span style={{ fontSize: 10, fontWeight: 700, color: dd.color }}>{dd.short}</span></button>; })}
+          </div>
+        </div>
+      )}
+
+      {/* daily tiles */}
+      {!preview && <>
+        <Lbl right={`${doneCount}/${todos.length}`}>DAILY</Lbl>
+        <div className="g2">
+          <Tile label="Weight" ok={t("w").done}><Num bare value={todayW} onChange={v => A.setDaily("weight", v)} placeholder="— kg" /></Tile>
+          <Tile label="Sleep" ok={t("z").done} sub="7 h+"><SleepInput value={dl.sleep} onChange={v => A.setDaily("sleep", v)} /></Tile>
+          <Tile label="Steps" ok={t("s").done} sub={`min ${ph.stepsMin / 1000}k`}><Num bare value={dl.steps} onChange={v => A.setDaily("steps", v)} placeholder="—" dec={false} /></Tile>
+          <Tile label="Calories" ok={t("k").done} sub={`/ ${targetKcal.toLocaleString()}`}><Num bare value={dl.kcal} onChange={v => A.setDaily("kcal", v)} placeholder="—" dec={false} /></Tile>
+          <Tile label="Protein" ok={t("p").done} sub={`/ ${ph.protein} g`}><Num bare value={dl.protein} onChange={v => A.setDaily("protein", v)} placeholder="—" dec={false} /></Tile>
+          {dowOf(ld) === 6
+            ? <Tile label="Waist" ok={t("m").done} sub={phaseWeek && (phaseWeek - 1) % 4 === 0 ? "+ photos" : "Saturday"}><Num bare value={waistToday} onChange={v => A.setWaistOn(ld, v)} placeholder="— cm" /></Tile>
+            : <div className="tile" style={{ display: "flex", alignItems: "center", justifyContent: "center", color: dl.note ? "var(--acc)" : "var(--dim)", fontSize: 13, cursor: "pointer" }} onClick={() => setShowNote(!showNote)}>{dl.note ? "✎ comment" : "＋ comment"}</div>}
+        </div>
+        {(showNote || dl.note || dowOf(ld) === 6) && <Comment value={dl.note} onChange={A.setNote} label="Comment on today" placeholder="Energy, sleep, the session…" startOpen={showNote} />}
+        {lowIntake && <div className="note" style={{ color: "var(--bad)" }}>⚠ Below the daily floor (1,600 kcal · 160 g protein) — add a shake or a protein meal.</div>}
+        {highRefeed && <div className="note" style={{ color: "var(--lo)" }}>⚠ {dl.kcal} kcal — over the 2,500 refeed cap.</div>}
+      </>}
+
+      {isLift && <LiftList dayKey={dayKey} day={day} readOnly={preview} viewDate={date} exList={dayEx} />}
+      {!isLift && <div className="note dim" style={{ textAlign: "center" }}>{dayKey === "REFEED" ? "Rest day — no workout. Steps and sleep." : "No lifting — the park walk is the session."}</div>}
+      {A.isRefeed(date) && <div className="note" style={{ color: "var(--rf)", textAlign: "center" }}>🍕 Refeed: one free meal (800–1,000 kcal){isLift ? " after training" : ""}, cap ~2,500.</div>}
+
+      {!preview && <WalkCard key={ld} walks={walks} dayKey={dayKey} />}
+      {preview && walkTarget > 0 && <><Lbl>WALK</Lbl><div className="tile wrow"><div className="wico">🚶</div><div style={{ fontSize: 13 }}><b>{isLift ? "Treadmill" : "Park walk"} · {walkTarget} min</b><div className="dim" style={{ fontSize: 12 }}>{isLift ? "5.5–6 km/h · 2–3% · HR ≤ 140" : "5–5.5 km/h · HR ≤ 135"}</div></div></div></>}
+    </>
+  );
+}
+
+function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
+  const A = useContext(Ctx);
+  const { D, mult, isDeload } = A; const today = A.logDate; const showDate = readOnly ? viewDate : today;
+  const [openEx, setOpenEx] = useState(null);
+  const [panel, setPanel] = useState({});
+  const exNotes = dayOf(D, showDate).exNotes || {};
+  const togglePanel = (id, p) => setPanel(x => ({ ...x, [id]: x[id] === p ? null : p }));
+  return (
+    <>
+      <Lbl right={`${exList.length} exercises${isDeload ? " · ½ sets" : ""}`}>WORKOUT</Lbl>
+      {exList.map((ex, ei) => {
+        const nS = A.setsFor(ex);
+        const [rmin, rmax] = parseReps(ex.r);
+        const entries = exHistory(D, ex.id);
+        const bw = !!ex.bw;
+        const last = lastSession(entries, today);
+        let prog = bw ? null : nextTarget(ex, entries, last, rmin, rmax, mult, today);
+        const pin = bw ? null : A.pinFor(ex.id);
+        const pinActive = pin && pin.w != null && (!last || pin.date >= last.date);
+        if (pinActive) prog = { w: mult < 1 ? roundTo(pin.w * mult, loadStep(ex, pin.w)) : pin.w, dir: pin.coach ? "coach" : "pin" };
+        let altHint = null;
+        if (ex.orig && !bw && !(last && last.date >= addDays(today, -56))) {
+          const oh = exHistory(D, ex.orig.id); const ol = lastSession(oh, today); const pair = (ALTS[ex.orig.id] || []).find(p => p[0] === ex.id);
+          const otop = ol ? Math.max(...ol.sets.map(s => s.w || 0)) : 0;
+          if (pair && pair[1] && otop) { const w = roundTo(otop * pair[1], loadStep(ex, otop * pair[1])); prog = { w, dir: "" }; altHint = "estimate"; }
+          else prog = null;
+        }
+        const target = prog ? prog.w : null;
+        const todaySets = A.setsOn(showDate, ex.id);
+        const done = Array.from({ length: nS }).filter((_, si) => (todaySets[si] || {}).done).length;
+        const open = openEx === ei;
+        const mark = prog ? (prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "coach" || prog.dir === "pin" ? " 📌" : "") : "";
+        const tline = bw ? `${ex.r}${/sec/.test(ex.r) ? "" : " reps"}` : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${ex.r}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
+        const pn = panel[ex.id];
+        return (
+          <div className="exc" key={ex.id} style={{ borderColor: done === nS ? "color-mix(in srgb,var(--ok) 35%,transparent)" : undefined }}>
+            <div className="exh" onClick={() => setOpenEx(open ? null : ei)}>
+              <div style={{ minWidth: 0 }}>
+                <div className="exn">{ex.n}</div>
+                <div className="ext" style={{ color: day.color }}>{tline}</div>
+                {ex.orig && <div style={{ fontSize: 11, color: "var(--lo)", marginTop: 2 }}>⇄ instead of {ex.orig.n}</div>}
+              </div>
+              <div className="dots">{Array.from({ length: nS }).map((_, i) => <i key={i} className={i < done ? "f" : ""} />)}</div>
+            </div>
+            {open && (
+              <div className="exb">
+                <div className="dim" style={{ fontSize: 11, marginBottom: 10 }}>{last ? `Last ${fmtD(last.date)}: ${sessionText(last)}` : "No history yet"} · rest {ex.rest}</div>
+                {!readOnly && Array.from({ length: nS }).map((_, si) => {
+                  const on = !!(todaySets[si] || {}).done;
+                  const st = todaySets[si] || { w: null, r: null };
+                  return (
+                    <div className="setgrid" key={si} style={{ marginBottom: 8, gridTemplateColumns: "24px 1fr 1fr 42px" }}>
+                      <span className="dim" style={{ fontSize: 12, fontWeight: 700 }}>{si + 1}</span>
+                      {bw ? <span className="dim" style={{ textAlign: "center", fontSize: 12 }}>BW</span> : <Num value={st.w} placeholder={target != null ? fmtKg(target) : "kg"} onChange={v => A.setSet(ex.id, nS, si, { w: v })} />}
+                      <Num value={st.r} placeholder={String(rmin)} dec={false} onChange={v => A.setSet(ex.id, nS, si, { r: v })} />
+                      <button className={"chk" + (on ? " on" : "")} style={on ? { background: "var(--ok)", borderColor: "var(--ok)" } : null} onClick={() => {
+                        const patch = { done: !on };
+                        if (!on) { if (!bw && st.w == null && target != null) patch.w = target; if (st.r == null) patch.r = rmin; }
+                        A.setSet(ex.id, nS, si, patch);
+                      }}>✓</button>
+                    </div>
+                  );
+                })}
+                <div className="mini">
+                  <a className={pn === "form" ? "on" : ""} onClick={() => togglePanel(ex.id, "form")}>ⓘ Form</a>
+                  {!readOnly && (ex.orig || (ALTS[ex.id] || []).length > 0) && <a className={pn === "swap" ? "on" : ""} onClick={() => togglePanel(ex.id, "swap")}>⇄ Swap</a>}
+                  {!readOnly && !bw && <a className={pn === "pin" || pinActive ? "on" : ""} onClick={() => togglePanel(ex.id, "pin")}>📌 Next time</a>}
+                  {!readOnly && <a className={pn === "note" || exNotes[ex.id] ? "on" : ""} onClick={() => togglePanel(ex.id, "note")}>{exNotes[ex.id] ? "✎ Note" : "＋ Note"}</a>}
+                </div>
+                {pn === "form" && <div className="sub mu">{ex.tip}{altHint && <div style={{ marginTop: 6, color: "var(--lo)" }}>Weight estimated from your {ex.orig.n} — adjust after set 1.</div>}<div style={{ marginTop: 8 }}><a className="lnk" href={ytUrl(ex.n)} target="_blank" rel="noopener noreferrer">▶ Watch a tutorial</a></div></div>}
+                {pn === "swap" && <div className="sub">{ex.orig ? <a className="lnk" onClick={() => { A.setSub(ex.orig.id, null); togglePanel(ex.id, "swap"); }}>↺ Back to {ex.orig.n}</a>
+                  : <><div className="dim" style={{ marginBottom: 8 }}>Machine busy or broken? Today only:</div><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{ALTS[ex.id].map(([aid]) => <button key={aid} className="btn sm" onClick={() => A.setSub(ex.id, aid)}>{altDef(aid).n}</button>)}</div></>}</div>}
+                {pn === "pin" && <div className="sub" style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="mu" style={{ flex: 1 }}>Next time use</span><div style={{ width: 80 }}><Num value={pinActive ? pin.w : null} placeholder={target != null ? fmtKg(target) : "kg"} onChange={v => A.setPin(ex.id, v)} small /></div><span className="dim">kg</span></div>}
+                {pn === "note" && <Comment value={exNotes[ex.id]} onChange={tx => A.setExNote(ex.id, tx)} label="Note" placeholder="Form, feel, pain, setup…" startOpen />}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function WalkCard({ walks, dayKey }) {
+  const A = useContext(Ctx);
+  const { cardioPlan, latestKg } = A;
+  const lift = DAYS[dayKey].kind === "lift";
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState(lift ? "Gym treadmill" : "Park walk");
+  const [min, setMin] = useState(lift ? cardioPlan.lift : cardioPlan.park);
+  const [speed, setSpeed] = useState(lift ? 5.5 : 5.5);
+  const [incl, setIncl] = useState(lift ? 2.5 : 0);
+  const [hr, setHr] = useState(null);
+  const target = dayKey === "REFEED" ? 0 : lift ? cardioPlan.lift : cardioPlan.park;
+  const est = walkKcal(latestKg, speed, incl, min);
+  if (target === 0 && walks.length === 0) return null;
+  const doneMin = walks.reduce((a, w) => a + (w.min || 0), 0);
+  return (
+    <>
+      <Lbl right={target ? `${doneMin}/${target} min` : null}>WALK</Lbl>
+      <div className="tile" style={{ borderColor: "color-mix(in srgb,var(--wk) 22%,transparent)" }}>
+        <div className="wrow">
+          <div className="wico">🚶</div>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 14 }}>{lift ? "Treadmill" : "Park walk"} · {target} min</div><div className="dim" style={{ fontSize: 12 }}>{lift ? "5.5–6 km/h · 2–3% · HR ≤ 140" : "5–5.5 km/h · HR ≤ 135"}</div></div>
+          <button className="btn sm go" onClick={() => setOpen(!open)}>{open ? "Close" : "Log"}</button>
+        </div>
+        {walks.map(w => (
+          <div className="row" key={w.i} style={{ fontSize: 12 }}>
+            <span>✓ {w.type} · {w.min} min{w.speed ? ` · ${w.speed} km/h` : ""}{w.incline ? ` · ${w.incline}%` : ""}{w.hr ? <span style={{ color: w.hr > 140 ? "var(--lo)" : undefined }}> · {w.hr} bpm</span> : ""}</span>
+            <a className="dim" style={{ cursor: "pointer" }} onClick={() => A.removeWalk(w.date, w.i)}>✕</a>
+          </div>
+        ))}
+        {open && <div style={{ marginTop: 12 }}>
+          <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+            {["Park walk", "Gym treadmill", "Other"].map(tp => <button key={tp} className="btn sm" onClick={() => { setType(tp); if (tp === "Park walk") setIncl(0); }} style={{ flex: 1, borderColor: type === tp ? "var(--wk)" : "var(--line)", color: type === tp ? "var(--wk)" : "var(--mu)" }}>{tp.replace("Gym ", "")}</button>)}
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 8 }}>
+            {[["MIN", min, setMin, false], ["KM/H", speed, setSpeed, true], ["INCL %", incl, setIncl, true], ["HR", hr, setHr, false]].map(([l, v, f, d]) => (
+              <div key={l}><div className="dim" style={{ fontSize: 9, fontWeight: 700, textAlign: "center", marginBottom: 4 }}>{l}</div><Num value={v} onChange={f} dec={d} small /></div>
+            ))}
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12 }}>
+            <span className="mu" style={{ fontSize: 12 }}>≈ <b style={{ color: "var(--tx)" }}>{est}</b> kcal</span>
+            <button className="btn sm go" disabled={!num(min)} onClick={() => { A.logWalk(clean({ type, min, speed, incline: incl, hr, kcal: est })); setOpen(false); }}>Save walk</button>
+          </div>
+        </div>}
+      </div>
+    </>
+  );
+}
+
+
+
+// sleep is stored as decimal hours (7.5 = 7 h 30 min); entered as hours + minutes
+const fmtSleep = v => { const h = Math.floor(v), m = Math.round((v - h) * 60); return h + " h" + (m ? " " + m + " min" : ""); };
+function SleepInput({ value, onChange }) {
+  const h = value == null ? null : Math.floor(value);
+  const m = value == null ? null : Math.round((value - Math.floor(value)) * 60);
+  const set = (hh, mm) => { if (hh == null && mm == null) return onChange(null); const t = (hh || 0) + Math.min(mm || 0, 59) / 60; onChange(Math.round(t * 100) / 100); };
+  return (
+    <div style={{ display: "flex", gap: 4, alignItems: "baseline" }}>
+      <Num bare value={h} onChange={v => set(v, m)} placeholder="—" dec={false} style={{ width: 34 }} /><span className="dim" style={{ fontSize: 11 }}>h</span>
+      <Num bare value={m} onChange={v => set(h, v)} placeholder="—" dec={false} style={{ width: 34 }} /><span className="dim" style={{ fontSize: 11 }}>min</span>
+    </div>
+  );
+}
+
+// Double progression from your LAST session (not your all-time best):
+// every set at the top weight hit the top of the range → go up one step;
+// more than one set below the bottom of the range → come down one step; otherwise repeat.
+// No session in the last 8 weeks → 90% of your best working set.
+const loadStep = (ex, w) => (ex.db ? (w >= 40 ? 4 : 2) : w < 15 ? 1.25 : 2.5); // dumbbells logged as both added: +2 = +1 kg each
+function nextTarget(ex, hist, last, rmin, rmax, mult, today) {
+  const recent = last && last.date >= addDays(today, -56) ? last : null;
+  if (!recent) { const b = workingBest(hist, rmin); return b ? { w: roundTo(b.w * 0.9 * mult, loadStep(ex, b.w)), dir: "" } : null; }
+  const top = Math.max(...recent.sets.map(s => s.w || 0)); if (!top) return null;
+  const atTop = recent.sets.filter(s => s.w === top);
+  const step = loadStep(ex, top);
+  let w = top, dir = "";
+  if (atTop.every(s => (s.r || 0) >= rmax)) { w = top + step; dir = "up"; }
+  else if (atTop.filter(s => (s.r || 0) < rmin).length > 1) { w = Math.max(step, top - step); dir = "down"; }
+  return { w: mult < 1 ? roundTo(w * mult, step) : w, dir };
+}
+
+// optional comment: a small link that opens a text box; saved with your data (shows up in the CSV export)
+function Comment({ value, onChange, label, placeholder, startOpen }) {
+  const [open, setOpen] = useState(!!startOpen);
+  if (!open && !value) return <div style={{ marginTop: 10 }}><a className="lnk" style={{ fontSize: 12 }} onClick={() => setOpen(true)}>＋ {label}</a></div>;
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div className="dim" style={{ fontSize: 10, fontWeight: 700, letterSpacing: .6, marginBottom: 4 }}>{label.toUpperCase()}</div>
+      <textarea className="field" style={{ margin: 0, minHeight: 60, resize: "vertical" }} placeholder={placeholder} value={value || ""} onChange={e => onChange(e.target.value)} />
+    </div>
+  );
+}
