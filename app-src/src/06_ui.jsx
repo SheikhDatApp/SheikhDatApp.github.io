@@ -105,6 +105,7 @@ button.chip,a.chip{cursor:pointer}
 .rest button{all:unset;cursor:pointer;font-size:12px;font-weight:700;color:var(--mu);padding:6px 9px;border-radius:99px;background:var(--card)}
 .eff{display:flex;gap:6px;margin:4px 0 10px;align-items:center}.eff span{font-size:11px;color:var(--dim);margin-right:2px}
 .eff button{all:unset;cursor:pointer;flex:1;text-align:center;font-size:12px;font-weight:600;padding:7px 0;border-radius:10px;border:1px solid var(--line);color:var(--mu)}
+.eff button small{display:block;font-size:9px;font-weight:500;color:var(--dim);margin-top:1px}.eff button.on small{color:inherit;opacity:.8}
 .eff button.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
 .gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;

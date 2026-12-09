@@ -223,8 +223,8 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
                   );
                 })}
                 {!readOnly && done === nS && (() => { const ef = (dayOf(D, showDate).effort || {})[ex.id];
-                  return <div className="eff"><span>Last set felt</span>{[["e", "Easy", "var(--ok)"], ["r", "Right", "var(--acc)"], ["h", "Grinder", "var(--lo)"]].map(([v, l, c]) =>
-                    <button key={v} className={ef === v ? "on" : ""} style={{ "--c": c }} onClick={() => A.setEffort(ex.id, ef === v ? null : v)}>{l}</button>)}</div>; })()}
+                  return <div className="eff"><span>Last set felt</span>{[["e", "Easy", "var(--ok)", "3+ reps left"], ["r", "Right", "var(--acc)", "1–2 reps left"], ["h", "Grinder", "var(--lo)", "barely made it"]].map(([v, l, c, sub]) =>
+                    <button key={v} className={ef === v ? "on" : ""} style={{ "--c": c }} onClick={() => A.setEffort(ex.id, ef === v ? null : v)}>{l}<small>{sub}</small></button>)}</div>; })()}
                 <div className="mini">
                   <a className={pn === "form" ? "on" : ""} onClick={() => togglePanel(ex.id, "form")}>ⓘ Form</a>
                   {!readOnly && (ex.orig || (ALTS[ex.id] || []).length > 0) && <a className={pn === "swap" ? "on" : ""} onClick={() => togglePanel(ex.id, "swap")}>⇄ Swap</a>}
