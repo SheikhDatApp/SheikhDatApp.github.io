@@ -2384,6 +2384,12 @@ button.chip,a.chip{cursor:pointer}
 .mtab{width:100%;font-size:12px;border-collapse:collapse}.mtab td{padding:7px 0;text-align:right}.mtab td:first-child{text-align:left}.mtab thead td{font-size:10px;color:var(--dim);padding:2px 0}.mtab .tot td{border-top:1px solid var(--line);font-weight:700}
 .rtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.rtiles div{background:var(--card2);border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;border:1px solid transparent}
 .rtiles div.on{border-color:var(--acc)}.rtiles .ri2{font-size:20px;display:block}.rtiles b{display:block;font-size:11px;margin-top:4px}.rtiles span{font-size:10px;color:var(--dim)}
+.slbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--dim);margin:16px 4px 6px}
+.sgrp{background:var(--card2);border-radius:14px;overflow:hidden}
+.srow{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}.sgrp>.srow:last-child{border-bottom:none}
+.sic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--card);flex-shrink:0;font-weight:700}
+.sval{margin-left:auto;color:var(--mu);font-size:13px;text-align:right}.sval:not(.nochev):after{content:" ›";color:var(--dim);font-size:16px}.srow.on .sval:not(.nochev):after{content:" ⌄"}
+.sed{padding:2px 14px 14px;border-bottom:1px solid var(--line)}.snote{font-size:11px;color:var(--dim);margin-top:6px;line-height:1.5}
 .gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;
 const Card = ({
@@ -5626,7 +5632,46 @@ function PlanScreen() {
     style: {
       fontSize: 12
     }
-  }, rules[ruleSel][3])), A.planSheet && React.createElement("div", {
+  }, rules[ruleSel][3])), A.planSheet && React.createElement(SettingsSheet, null));
+}
+function SettingsSheet() {
+  const A = useContext(Ctx);
+  const {
+    D,
+    S,
+    ph,
+    today,
+    saveSettings
+  } = A;
+  const [ed, setEd] = useState(null);
+  const tog = k => setEd(ed === k ? null : k);
+  const Row = ({
+    k,
+    ic,
+    label,
+    value
+  }) => React.createElement("div", {
+    className: "srow" + (ed === k ? " on" : ""),
+    onClick: () => tog(k)
+  }, React.createElement("span", {
+    className: "sic"
+  }, ic), label, React.createElement("span", {
+    className: "sval"
+  }, value));
+  const download = () => {
+    const blob = new Blob([JSON.stringify(D, null, 1)], {
+      type: "application/json"
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "recomp-backup-" + today + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  return React.createElement("div", {
     className: "sheet",
     onClick: e => {
       if (e.target === e.currentTarget) A.setPlanSheet(false);
@@ -5638,103 +5683,104 @@ function PlanScreen() {
   }), React.createElement("div", {
     style: {
       display: "flex",
-      alignItems: "center",
-      marginBottom: 6
+      alignItems: "center"
     }
   }, React.createElement("span", {
     className: "h",
     style: {
-      fontSize: 22
+      fontSize: 24
     }
-  }, "Settings"), React.createElement("button", {
-    className: "ghost",
+  }, "Settings"), React.createElement("a", {
     style: {
-      marginLeft: "auto"
+      marginLeft: "auto",
+      color: "var(--acc)",
+      fontWeight: 600,
+      fontSize: 13,
+      cursor: "pointer"
     },
     onClick: () => A.setPlanSheet(false)
   }, "Done")), React.createElement("div", {
-    className: "mu",
-    style: {
-      fontSize: 12,
-      lineHeight: 1.7,
-      marginBottom: 12
-    }
-  }, "Everything is driven by these settings — start date, start weight and goal feed the charts, load multipliers and the roadmap."), React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
-      gap: 10
-    }
-  }, React.createElement("div", null, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      marginBottom: 4
-    }
-  }, "START DATE"), React.createElement("input", {
-    className: "field",
-    style: {
-      margin: 0
-    },
-    type: "date",
-    value: S.start,
-    onChange: e => e.target.value && saveSettings({
-      start: e.target.value
-    })
-  })), React.createElement("div", null, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      marginBottom: 4
-    }
-  }, "START WEIGHT (kg)"), React.createElement(Num, {
-    value: S.startWeight,
-    onChange: v => v != null && saveSettings({
-      startWeight: v
-    })
-  })), React.createElement("div", null, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      marginBottom: 4
-    }
-  }, "GOAL WEIGHT (kg)"), React.createElement(Num, {
+    className: "slbl"
+  }, "GOALS"), React.createElement("div", {
+    className: "sgrp"
+  }, React.createElement(Row, {
+    k: "gw",
+    ic: "🎯",
+    label: "Goal weight",
+    value: fmtKg(S.goalWeight) + " kg"
+  }), ed === "gw" && React.createElement("div", {
+    className: "sed"
+  }, React.createElement(Num, {
     value: S.goalWeight,
     onChange: v => v != null && saveSettings({
       goalWeight: v
     })
-  })), React.createElement("div", null, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      marginBottom: 4
-    }
-  }, "WAIST GOAL (cm)"), React.createElement(Num, {
+  })), React.createElement(Row, {
+    k: "wg",
+    ic: "📏",
+    label: "Waist goal",
+    value: "≤ " + S.waistGoal + " cm · unlocks bulk"
+  }), ed === "wg" && React.createElement("div", {
+    className: "sed"
+  }, React.createElement(Num, {
     value: S.waistGoal,
     onChange: v => v != null && saveSettings({
       waistGoal: v
     })
   }))), React.createElement("div", {
+    className: "slbl"
+  }, "SCHEDULE"), React.createElement("div", {
+    className: "sgrp"
+  }, React.createElement(Row, {
+    k: "bed",
+    ic: "🌙",
+    label: "Bedtime",
+    value: clockAt(S.bedtime, 0)
+  }), ed === "bed" && React.createElement("div", {
+    className: "sed"
+  }, React.createElement("input", {
+    className: "field",
     style: {
-      marginTop: 12
-    }
+      margin: 0
+    },
+    type: "time",
+    value: S.bedtime || "06:00",
+    onChange: e => e.target.value && saveSettings({
+      bedtime: e.target.value
+    })
+  }), React.createElement("div", {
+    className: "snote"
+  }, "Sets your sleep, training and caffeine times.")), React.createElement(Row, {
+    k: "cm",
+    ic: "🍕",
+    label: "Cheat-meal day",
+    value: DAY_NAMES[S.refeedDow]
+  }), ed === "cm" && React.createElement("div", {
+    className: "sed"
+  }, React.createElement("select", {
+    className: "sel",
+    style: {
+      width: "100%"
+    },
+    value: S.refeedDow,
+    onChange: e => saveSettings({
+      refeedDow: +e.target.value
+    })
+  }, WEEK_ORDER.map(dw => React.createElement("option", {
+    key: dw,
+    value: dw
+  }, DAY_NAMES[dw])))), React.createElement(Row, {
+    k: "dl",
+    ic: "½",
+    label: "Deload weeks · " + ph.name.toLowerCase(),
+    value: ph.deload.length ? ph.deload.join(" · ") : "none"
+  }), ed === "dl" && React.createElement("div", {
+    className: "sed"
   }, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      marginBottom: 6
-    }
-  }, "DELOAD WEEKS · ", ph.name, " (tap to change)"), React.createElement("div", {
     style: {
       display: "flex",
       gap: 5,
-      flexWrap: "wrap",
-      marginBottom: 6
+      flexWrap: "wrap"
     }
   }, Array.from({
     length: ph.weeks
@@ -5752,128 +5798,29 @@ function PlanScreen() {
         }
       }),
       style: {
-        minWidth: 38,
+        minWidth: 36,
         padding: "6px 0",
-        background: on ? "var(--lo)" : "var(--card2)",
+        background: on ? "var(--lo)" : "var(--card)",
         color: on ? "#1a1300" : past ? "var(--dim)" : "var(--tx)",
         borderColor: w === A.phaseWeek ? "var(--acc)" : "var(--line)"
       }
     }, w);
   })), React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 11,
-      marginBottom: 12
-    }
-  }, "Yellow = deload (half the sets, normal weights). Outlined = this week."), React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      marginBottom: 4
-    }
-  }, "USUAL BEDTIME (sets your sleep, training and caffeine times)"), React.createElement("input", {
-    className: "field",
-    style: {
-      margin: "0 0 12px"
-    },
-    type: "time",
-    value: S.bedtime || "06:00",
-    onChange: e => e.target.value && saveSettings({
-      bedtime: e.target.value
-    })
-  }), React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      marginBottom: 4
-    }
-  }, "DEFAULT REFEED DAY"), React.createElement("select", {
-    className: "sel",
-    style: {
-      width: "100%"
-    },
-    value: S.refeedDow,
-    onChange: e => saveSettings({
-      refeedDow: +e.target.value
-    })
-  }, WEEK_ORDER.map(dw => React.createElement("option", {
-    key: dw,
-    value: dw
-  }, DAY_NAMES[dw])))), React.createElement("div", {
-    style: {
-      marginTop: 14
-    }
+    className: "snote"
+  }, "Tap a week to add or remove a deload. Outlined = this week.")), React.createElement(Row, {
+    k: "ram",
+    ic: "☪️",
+    label: "Ramadan",
+    value: fmtD(S.ramadanStart) + " – " + fmtD(S.ramadanEnd)
+  }), ed === "ram" && React.createElement("div", {
+    className: "sed"
   }, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      marginBottom: 6
-    }
-  }, "PHASE TIMELINE (switches automatically)"), [["CUT", "#2dd4bf", TL.cutStart, TL.cutEnd, A.phaseId === "cut"], ["RAMADAN", "#a3e635", TL.ramStart, TL.ramEnd, A.phaseId === "ramadan"], ...(TL.miniEnd ? [["MINI-CUT", "#22d3ee", TL.eid, TL.miniEnd, A.phaseId === "minicut"]] : []), ["MAINTAIN", "#60a5fa", TL.bridgeStart, TL.bridgeEnd, A.phaseId === "bridge"], ["BULK", "#fb923c", TL.bulkStart, TL.bulkEnd, A.phaseId === "bulk"]].map(([n, c, a, b, on]) => React.createElement("div", {
-    className: "row",
-    key: n,
-    style: {
-      background: on ? c + "18" : "transparent",
-      borderRadius: 8,
-      padding: "10px 8px"
-    }
-  }, React.createElement("b", {
-    style: {
-      color: c,
-      width: 86
-    }
-  }, n, on ? " ●" : ""), React.createElement("span", {
-    style: {
-      flex: 1,
-      textAlign: "right"
-    }
-  }, fmtDL(a), " → ", fmtDL(b)))), React.createElement("div", {
-    style: {
-      background: "#fb923c18",
-      border: "1px solid #fb923c55",
-      borderRadius: 12,
-      padding: "12px 14px",
-      marginTop: 10,
-      textAlign: "center"
-    }
-  }, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      letterSpacing: 1
-    }
-  }, "BULK STARTS"), React.createElement("div", {
-    className: "h",
-    style: {
-      fontSize: 26,
-      color: "#fb923c",
-      marginTop: 4
-    }
-  }, DAY_NAMES[dowOf(TL.bulkStart)], " ", fmtD(TL.bulkStart), " ", U(TL.bulkStart).getUTCFullYear()), React.createElement("div", {
-    className: "mu",
-    style: {
-      fontSize: 11,
-      marginTop: 4
-    }
-  }, diffDays(today, TL.bulkStart) > 0 ? diffDays(today, TL.bulkStart) + " days from today" : "started", !gate.passed && ` · needs waist ≤ ${gate.goal} cm`)), React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
-      gap: 10,
-      marginTop: 12
+      gap: 8
     }
-  }, React.createElement("div", null, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      marginBottom: 4
-    }
-  }, "RAMADAN STARTS"), React.createElement("input", {
+  }, React.createElement("input", {
     className: "field",
     style: {
       margin: 0
@@ -5883,14 +5830,7 @@ function PlanScreen() {
     onChange: e => e.target.value && saveSettings({
       ramadanStart: e.target.value
     })
-  })), React.createElement("div", null, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      marginBottom: 4
-    }
-  }, "LAST DAY OF RAMADAN"), React.createElement("input", {
+  }), React.createElement("input", {
     className: "field",
     style: {
       margin: 0
@@ -5900,44 +5840,60 @@ function PlanScreen() {
     onChange: e => e.target.value && saveSettings({
       ramadanEnd: e.target.value
     })
-  }))), React.createElement("div", {
-    className: "dim",
+  })), React.createElement("div", {
+    className: "snote"
+  }, "Adjust after the moon sighting."))), React.createElement("div", {
+    className: "slbl"
+  }, "DATA"), React.createElement("div", {
+    className: "sgrp"
+  }, React.createElement(Row, {
+    k: "st",
+    ic: "🏁",
+    label: "Start",
+    value: fmtD(S.start) + " · " + fmtKg(S.startWeight) + " kg"
+  }), ed === "st" && React.createElement("div", {
+    className: "sed"
+  }, React.createElement("div", {
     style: {
-      fontSize: 11,
-      marginTop: 6,
-      lineHeight: 1.6
+      display: "grid",
+      gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
+      gap: 8
     }
-  }, "Adjust after the moon sighting. The cut ends the day before; the waist goal decides when the bulk starts.")), React.createElement("button", {
-    className: "btn",
+  }, React.createElement("input", {
+    className: "field",
     style: {
-      width: "100%",
-      marginTop: 18
+      margin: 0
     },
-    onClick: () => {
-      const blob = new Blob([JSON.stringify(D, null, 1)], {
-        type: "application/json"
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "recomp-backup-" + today + ".json";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    }
-  }, "⬇ Download my data"), React.createElement("div", {
-    className: "dim",
+    type: "date",
+    value: S.start,
+    onChange: e => e.target.value && saveSettings({
+      start: e.target.value
+    })
+  }), React.createElement(Num, {
+    value: S.startWeight,
+    onChange: v => v != null && saveSettings({
+      startWeight: v
+    })
+  })), React.createElement("div", {
+    className: "snote"
+  }, "Rarely changed — moves the whole plan.")), React.createElement("div", {
+    className: "srow",
+    onClick: download
+  }, React.createElement("span", {
+    className: "sic"
+  }, "⬇"), "Download my data", React.createElement("span", {
+    className: "sval nochev"
+  }, "JSON"))), A.signOut && React.createElement("div", {
+    className: "sgrp",
     style: {
-      fontSize: 11,
-      marginTop: 6
+      marginTop: 16
     }
-  }, "A full backup of everything you've logged, as a JSON file. Keep it somewhere safe."), A.signOut && React.createElement("button", {
-    className: "btn",
+  }, React.createElement("div", {
+    className: "srow",
     style: {
-      width: "100%",
-      marginTop: 18,
-      color: "var(--bad)"
+      justifyContent: "center",
+      color: "var(--bad)",
+      fontWeight: 600
     },
     onClick: () => {
       A.setPlanSheet(false);

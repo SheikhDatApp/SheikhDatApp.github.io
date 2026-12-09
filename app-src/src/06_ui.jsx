@@ -123,6 +123,12 @@ button.chip,a.chip{cursor:pointer}
 .mtab{width:100%;font-size:12px;border-collapse:collapse}.mtab td{padding:7px 0;text-align:right}.mtab td:first-child{text-align:left}.mtab thead td{font-size:10px;color:var(--dim);padding:2px 0}.mtab .tot td{border-top:1px solid var(--line);font-weight:700}
 .rtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.rtiles div{background:var(--card2);border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;border:1px solid transparent}
 .rtiles div.on{border-color:var(--acc)}.rtiles .ri2{font-size:20px;display:block}.rtiles b{display:block;font-size:11px;margin-top:4px}.rtiles span{font-size:10px;color:var(--dim)}
+.slbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--dim);margin:16px 4px 6px}
+.sgrp{background:var(--card2);border-radius:14px;overflow:hidden}
+.srow{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}.sgrp>.srow:last-child{border-bottom:none}
+.sic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--card);flex-shrink:0;font-weight:700}
+.sval{margin-left:auto;color:var(--mu);font-size:13px;text-align:right}.sval:not(.nochev):after{content:" ›";color:var(--dim);font-size:16px}.srow.on .sval:not(.nochev):after{content:" ⌄"}
+.sed{padding:2px 14px 14px;border-bottom:1px solid var(--line)}.snote{font-size:11px;color:var(--dim);margin-top:6px;line-height:1.5}
 .gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;
 

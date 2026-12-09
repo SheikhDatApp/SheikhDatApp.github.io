@@ -205,60 +205,75 @@ function PlanScreen() {
         {ruleSel != null && <div className="sub mu" style={{ fontSize: 12 }}>{rules[ruleSel][3]}</div>}
       </div>}
 
-      {A.planSheet && <div className="sheet" onClick={e => { if (e.target === e.currentTarget) A.setPlanSheet(false); }}><div className="sheetin">
-        <div className="grab" />
-        <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}><span className="h" style={{ fontSize: 22 }}>Settings</span><button className="ghost" style={{ marginLeft: "auto" }} onClick={() => A.setPlanSheet(false)}>Done</button></div>
-        <div className="mu" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 12 }}>Everything is driven by these settings — start date, start weight and goal feed the charts, load multipliers and the roadmap.</div>
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10 }}>
-          <div><div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>START DATE</div><input className="field" style={{ margin: 0 }} type="date" value={S.start} onChange={e => e.target.value && saveSettings({ start: e.target.value })} /></div>
-          <div><div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>START WEIGHT (kg)</div><Num value={S.startWeight} onChange={v => v != null && saveSettings({ startWeight: v })} /></div>
-          <div><div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>GOAL WEIGHT (kg)</div><Num value={S.goalWeight} onChange={v => v != null && saveSettings({ goalWeight: v })} /></div>
-          <div><div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>WAIST GOAL (cm)</div><Num value={S.waistGoal} onChange={v => v != null && saveSettings({ waistGoal: v })} /></div>
-        </div>
-        <div style={{ marginTop: 12 }}>
-          <div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 6 }}>DELOAD WEEKS · {ph.name} (tap to change)</div>
-          <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 6 }}>
-            {Array.from({ length: ph.weeks }, (_, i) => i + 1).map(w => { const on = ph.deload.includes(w); const past = A.phaseWeek > w;
-              return <button key={w} className="btn sm" disabled={past} onClick={() => saveSettings({ deload: { ...(S.deload || {}), [ph.id]: on ? ph.deload.filter(x => x !== w) : [...ph.deload, w].sort((a, b) => a - b) } })}
-                style={{ minWidth: 38, padding: "6px 0", background: on ? "var(--lo)" : "var(--card2)", color: on ? "#1a1300" : past ? "var(--dim)" : "var(--tx)", borderColor: w === A.phaseWeek ? "var(--acc)" : "var(--line)" }}>{w}</button>; })}
-          </div>
-          <div className="dim" style={{ fontSize: 11, marginBottom: 12 }}>Yellow = deload (half the sets, normal weights). Outlined = this week.</div>
-          <div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>USUAL BEDTIME (sets your sleep, training and caffeine times)</div>
-          <input className="field" style={{ margin: "0 0 12px" }} type="time" value={S.bedtime || "06:00"} onChange={e => e.target.value && saveSettings({ bedtime: e.target.value })} />
-          <div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>DEFAULT REFEED DAY</div>
-          <select className="sel" style={{ width: "100%" }} value={S.refeedDow} onChange={e => saveSettings({ refeedDow: +e.target.value })}>
-            {WEEK_ORDER.map(dw => <option key={dw} value={dw}>{DAY_NAMES[dw]}</option>)}
-          </select>
-        </div>
-        <div style={{ marginTop: 14 }}>
-          <div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 6 }}>PHASE TIMELINE (switches automatically)</div>
-          {[["CUT", "#2dd4bf", TL.cutStart, TL.cutEnd, A.phaseId === "cut"], ["RAMADAN", "#a3e635", TL.ramStart, TL.ramEnd, A.phaseId === "ramadan"], ...(TL.miniEnd ? [["MINI-CUT", "#22d3ee", TL.eid, TL.miniEnd, A.phaseId === "minicut"]] : []), ["MAINTAIN", "#60a5fa", TL.bridgeStart, TL.bridgeEnd, A.phaseId === "bridge"], ["BULK", "#fb923c", TL.bulkStart, TL.bulkEnd, A.phaseId === "bulk"]].map(([n, c, a, b, on]) => (
-            <div className="row" key={n} style={{ background: on ? c + "18" : "transparent", borderRadius: 8, padding: "10px 8px" }}>
-              <b style={{ color: c, width: 86 }}>{n}{on ? " ●" : ""}</b><span style={{ flex: 1, textAlign: "right" }}>{fmtDL(a)} → {fmtDL(b)}</span>
-            </div>
-          ))}
-          <div style={{ background: "#fb923c18", border: "1px solid #fb923c55", borderRadius: 12, padding: "12px 14px", marginTop: 10, textAlign: "center" }}>
-            <div className="dim" style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1 }}>BULK STARTS</div>
-            <div className="h" style={{ fontSize: 26, color: "#fb923c", marginTop: 4 }}>{DAY_NAMES[dowOf(TL.bulkStart)]} {fmtD(TL.bulkStart)} {U(TL.bulkStart).getUTCFullYear()}</div>
-            <div className="mu" style={{ fontSize: 11, marginTop: 4 }}>{diffDays(today, TL.bulkStart) > 0 ? diffDays(today, TL.bulkStart) + " days from today" : "started"}{!gate.passed && ` · needs waist ≤ ${gate.goal} cm`}</div>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10, marginTop: 12 }}>
-            <div><div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>RAMADAN STARTS</div><input className="field" style={{ margin: 0 }} type="date" value={S.ramadanStart} onChange={e => e.target.value && saveSettings({ ramadanStart: e.target.value })} /></div>
-            <div><div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>LAST DAY OF RAMADAN</div><input className="field" style={{ margin: 0 }} type="date" value={S.ramadanEnd} onChange={e => e.target.value && saveSettings({ ramadanEnd: e.target.value })} /></div>
-          </div>
-          <div className="dim" style={{ fontSize: 11, marginTop: 6, lineHeight: 1.6 }}>Adjust after the moon sighting. The cut ends the day before; the waist goal decides when the bulk starts.</div>
-        </div>
-        <button className="btn" style={{ width: "100%", marginTop: 18 }} onClick={() => {
-          const blob = new Blob([JSON.stringify(D, null, 1)], { type: "application/json" }); const url = URL.createObjectURL(blob);
-          const a = document.createElement("a"); a.href = url; a.download = "recomp-backup-" + today + ".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
-        }}>⬇ Download my data</button>
-        <div className="dim" style={{ fontSize: 11, marginTop: 6 }}>A full backup of everything you've logged, as a JSON file. Keep it somewhere safe.</div>
-        {A.signOut && <button className="btn" style={{ width: "100%", marginTop: 18, color: "var(--bad)" }} onClick={() => { A.setPlanSheet(false); A.signOut(); }}>Sign out</button>}
-      </div></div>}
+      {A.planSheet && <SettingsSheet />}
     </>
   );
 }
 
+
+// ============================================================
+// SETTINGS SHEET (⚙ in the header on the Plan tab)
+// ============================================================
+function SettingsSheet() {
+  const A = useContext(Ctx);
+  const { D, S, ph, today, saveSettings } = A;
+  const [ed, setEd] = useState(null);
+  const tog = k => setEd(ed === k ? null : k);
+  const Row = ({ k, ic, label, value }) => <div className={"srow" + (ed === k ? " on" : "")} onClick={() => tog(k)}><span className="sic">{ic}</span>{label}<span className="sval">{value}</span></div>;
+  const download = () => {
+    const blob = new Blob([JSON.stringify(D, null, 1)], { type: "application/json" }); const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "recomp-backup-" + today + ".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  return (
+    <div className="sheet" onClick={e => { if (e.target === e.currentTarget) A.setPlanSheet(false); }}><div className="sheetin">
+      <div className="grab" />
+      <div style={{ display: "flex", alignItems: "center" }}><span className="h" style={{ fontSize: 24 }}>Settings</span><a style={{ marginLeft: "auto", color: "var(--acc)", fontWeight: 600, fontSize: 13, cursor: "pointer" }} onClick={() => A.setPlanSheet(false)}>Done</a></div>
+
+      <div className="slbl">GOALS</div>
+      <div className="sgrp">
+        <Row k="gw" ic="🎯" label="Goal weight" value={fmtKg(S.goalWeight) + " kg"} />
+        {ed === "gw" && <div className="sed"><Num value={S.goalWeight} onChange={v => v != null && saveSettings({ goalWeight: v })} /></div>}
+        <Row k="wg" ic="📏" label="Waist goal" value={"≤ " + S.waistGoal + " cm · unlocks bulk"} />
+        {ed === "wg" && <div className="sed"><Num value={S.waistGoal} onChange={v => v != null && saveSettings({ waistGoal: v })} /></div>}
+      </div>
+
+      <div className="slbl">SCHEDULE</div>
+      <div className="sgrp">
+        <Row k="bed" ic="🌙" label="Bedtime" value={clockAt(S.bedtime, 0)} />
+        {ed === "bed" && <div className="sed"><input className="field" style={{ margin: 0 }} type="time" value={S.bedtime || "06:00"} onChange={e => e.target.value && saveSettings({ bedtime: e.target.value })} /><div className="snote">Sets your sleep, training and caffeine times.</div></div>}
+        <Row k="cm" ic="🍕" label="Cheat-meal day" value={DAY_NAMES[S.refeedDow]} />
+        {ed === "cm" && <div className="sed"><select className="sel" style={{ width: "100%" }} value={S.refeedDow} onChange={e => saveSettings({ refeedDow: +e.target.value })}>{WEEK_ORDER.map(dw => <option key={dw} value={dw}>{DAY_NAMES[dw]}</option>)}</select></div>}
+        <Row k="dl" ic="½" label={"Deload weeks · " + ph.name.toLowerCase()} value={ph.deload.length ? ph.deload.join(" · ") : "none"} />
+        {ed === "dl" && <div className="sed">
+          <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+            {Array.from({ length: ph.weeks }, (_, i) => i + 1).map(w => { const on = ph.deload.includes(w); const past = A.phaseWeek > w;
+              return <button key={w} className="btn sm" disabled={past} onClick={() => saveSettings({ deload: { ...(S.deload || {}), [ph.id]: on ? ph.deload.filter(x => x !== w) : [...ph.deload, w].sort((a, b) => a - b) } })}
+                style={{ minWidth: 36, padding: "6px 0", background: on ? "var(--lo)" : "var(--card)", color: on ? "#1a1300" : past ? "var(--dim)" : "var(--tx)", borderColor: w === A.phaseWeek ? "var(--acc)" : "var(--line)" }}>{w}</button>; })}
+          </div>
+          <div className="snote">Tap a week to add or remove a deload. Outlined = this week.</div></div>}
+        <Row k="ram" ic="☪️" label="Ramadan" value={fmtD(S.ramadanStart) + " – " + fmtD(S.ramadanEnd)} />
+        {ed === "ram" && <div className="sed">
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}>
+            <input className="field" style={{ margin: 0 }} type="date" value={S.ramadanStart} onChange={e => e.target.value && saveSettings({ ramadanStart: e.target.value })} />
+            <input className="field" style={{ margin: 0 }} type="date" value={S.ramadanEnd} onChange={e => e.target.value && saveSettings({ ramadanEnd: e.target.value })} />
+          </div><div className="snote">Adjust after the moon sighting.</div></div>}
+      </div>
+
+      <div className="slbl">DATA</div>
+      <div className="sgrp">
+        <Row k="st" ic="🏁" label="Start" value={fmtD(S.start) + " · " + fmtKg(S.startWeight) + " kg"} />
+        {ed === "st" && <div className="sed">
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}>
+            <input className="field" style={{ margin: 0 }} type="date" value={S.start} onChange={e => e.target.value && saveSettings({ start: e.target.value })} />
+            <Num value={S.startWeight} onChange={v => v != null && saveSettings({ startWeight: v })} />
+          </div><div className="snote">Rarely changed — moves the whole plan.</div></div>}
+        <div className="srow" onClick={download}><span className="sic">⬇</span>Download my data<span className="sval nochev">JSON</span></div>
+      </div>
+
+      {A.signOut && <div className="sgrp" style={{ marginTop: 16 }}><div className="srow" style={{ justifyContent: "center", color: "var(--bad)", fontWeight: 600 }} onClick={() => { A.setPlanSheet(false); A.signOut(); }}>Sign out</div></div>}
+    </div></div>
+  );
+}
 
 // ============================================================
 // BULK PLAN (shown in the Plan tab)
