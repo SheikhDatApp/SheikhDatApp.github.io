@@ -7,6 +7,13 @@ const clockAt = (bed, d) => { const [hh, mm] = (bed || "06:00").split(":").map(N
 // wake time (setting) → bedtime, with a fixed 8 h of sleep. Older saved "bedtime" is converted.
 const wakeOf = S => S.wake || (S.bedtime ? (() => { const [h, m] = S.bedtime.split(":").map(Number); return String((h + 8) % 24).padStart(2, "0") + ":" + String(m).padStart(2, "0"); })() : "14:00");
 const bedOf = S => { const [h, m] = wakeOf(S).split(":").map(Number); return String((h + 16) % 24).padStart(2, "0") + ":" + String(m).padStart(2, "0"); };
+// planned weight line: start → goal by Eid → hold → +0.3 kg/week in the bulk
+const roadPlan = (S, TL) => [[TL.cutStart, S.startWeight], [TL.eid, S.goalWeight], [TL.bulkStart, S.goalWeight], [TL.bulkEnd, S.goalWeight + S.bulkWeeks * 0.3]];
+const planAt = (plan, d) => {
+  if (d <= plan[0][0]) return plan[0][1];
+  for (let i = 1; i < plan.length; i++) if (d <= plan[i][0]) { const [a, va] = plan[i - 1], [b, vb] = plan[i]; return va + (vb - va) * (diffDays(a, d) / (diffDays(a, b) || 1)); }
+  return plan[plan.length - 1][1];
+};
 function PlanScreen() {
   const A = useContext(Ctx);
   const { D, S, ph, today, saveSettings, latestKg, P, TL } = A;
@@ -38,8 +45,7 @@ function PlanScreen() {
     const W = 340, H = 150, L = 24, R = 334, T = 10, B = 128;
     const X = d => L + (diffDays(x0, d) / span) * (R - L);
     const pts = A.dws.filter(p => p.date >= addDays(x0, -7));
-    const bulkGoal = S.goalWeight + S.bulkWeeks * 0.3;
-    const plan = [[x0, S.startWeight], [TL.eid, S.goalWeight], [TL.bulkStart, S.goalWeight], [x1, bulkGoal]];
+    const plan = roadPlan(S, TL);
     const ys = [...pts.map(p => p.kg), ...plan.map(p => p[1])]; const lo = Math.floor(Math.min(...ys) - 1), hi = Math.ceil(Math.max(...ys) + 1);
     const Y = v => B - ((v - lo) / (hi - lo)) * (B - T);
     const ticks = [hi - 1, Math.round((hi + lo) / 2), lo + 1];
@@ -47,17 +53,18 @@ function PlanScreen() {
     const marks = [...((S.deload && S.deload.cut) || PHASES.cut.deload).map(n => [addDays(wk0, (n - 1) * 7), "½"]), [TL.ramStart, "🌙"], [TL.eid, "🎉"], [TL.bulkStart, gate.passed ? "🔓" : "🔒"]];
     const months = []; for (let d = x0.slice(0, 8) + "01"; d <= x1; d = addDays(d, 32).slice(0, 8) + "01") if (d >= x0) months.push(d);
     const last = pts[pts.length - 1];
+    const pNow = planAt(plan, today);
     return (
       <svg viewBox={`0 0 ${W} ${H + 22}`} style={{ width: "100%" }}>
         {phases.map(([n, c, a, b]) => <rect key={n} x={X(a)} y={T} width={Math.max(1, X(b) - X(a))} height={B - T} fill={c} opacity={today >= a && today <= b ? 0.12 : 0.06} />)}
         {ticks.map(t => <g key={t}><line x1={L} x2={R} y1={Y(t)} y2={Y(t)} stroke="#222837" /><text x="0" y={Y(t) + 3} fontSize="9" fill="#5a6272">{t}</text></g>)}
         <line x1={L} x2={X(TL.bulkStart)} y1={Y(S.goalWeight)} y2={Y(S.goalWeight)} stroke="#34d399" strokeDasharray="3 3" opacity=".6" />
         <text x={L + 2} y={Y(S.goalWeight) - 4} fontSize="9" fill="#34d399">goal {S.goalWeight}</text>
-        <polyline points={plan.map(([d, v]) => X(d) + "," + Y(v)).join(" ")} fill="none" stroke="#5a6272" strokeWidth="1.5" strokeDasharray="5 4" />
+        <polyline points={plan.map(([d, v]) => X(d) + "," + Y(v)).join(" ")} fill="none" stroke="#8a93a6" strokeWidth="1.5" strokeDasharray="5 4" />
+        <circle cx={X(today)} cy={Y(pNow)} r="3.5" fill="#0a0c10" stroke="#8a93a6" strokeWidth="1.5" />
         {pts.length > 1 && <polyline points={pts.map(p => X(p.date) + "," + Y(p.kg)).join(" ")} fill="none" stroke={ph.color} strokeWidth="2.2" strokeLinejoin="round" />}
         {last && <circle cx={X(last.date)} cy={Y(last.kg)} r="4.5" fill={ph.color} stroke="#0a0c10" strokeWidth="2" />}
         <line x1={X(today)} x2={X(today)} y1={T} y2={B} stroke="#eef0f4" opacity=".45" />
-        {last && <text x={Math.min(X(today) + 4, R - 48)} y={T + 10} fontSize="9" fontWeight="700" fill="#eef0f4">NOW {fmtKg(last.kg)}</text>}
         {marks.map(([d, m], i) => <text key={i} x={X(d)} y={B + 14} fontSize="10" textAnchor="middle">{m}</text>)}
         {months.map(d => <text key={d} x={X(d)} y={H + 18} fontSize="8" fill="#5a6272" textAnchor="middle">{fmtD(d).split(" ")[1]}</text>)}
       </svg>
@@ -92,6 +99,7 @@ function PlanScreen() {
         <div className="tile" style={{ padding: 16 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}><b style={{ fontSize: 15 }}>Roadmap</b><span className="dim" style={{ fontSize: 11 }}>{ph.name.toLowerCase()} · week {Math.max(1, A.phaseWeek)} of {ph.weeks}</span></div>
           <Roadmap />
+          {latestKg && today >= TL.cutStart && <div className="pvn"><span><i style={{ borderColor: "#8a93a6" }} />Plan today <b>{fmtKg(Math.round(planAt(roadPlan(S, TL), today) * 10) / 10)}</b></span><span><i style={{ background: ph.color, borderColor: ph.color }} />You <b>{fmtKg(latestKg)}</b></span>{(() => { const g = Math.round((latestKg - planAt(roadPlan(S, TL), today)) * 10) / 10; return <span style={{ color: g <= 0 ? "var(--ok)" : "var(--lo)", fontWeight: 700 }}>{g <= 0 ? (g === 0 ? "on plan" : Math.abs(g).toFixed(1) + " kg ahead") : g.toFixed(1) + " kg behind"}</span>; })()}</div>}
           <div className="dim" style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 10 }}>{phases.map(([n, c, a, b, id]) => <span key={n}><span style={{ color: c }}>■</span> {({ cut: "Cut", ramadan: "Ramadan", minicut: "Mini-cut", bridge: "Maintain", bulk: "Bulk" })[id]}</span>)}<span>½ deload · 🌙 Ramadan · 🎉 Eid · {gate.passed ? "🔓" : "🔒"} bulk</span></div>
           <div className="cdn">
             <div><b>{latestKg ? Math.max(0, latestKg - S.goalWeight).toFixed(1) : "—"}</b><span>kg to go</span></div>

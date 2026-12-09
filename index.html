@@ -2433,7 +2433,7 @@ button.chip,a.chip{cursor:pointer}
 .sic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--card);flex-shrink:0;font-weight:700}
 .sval{margin-left:auto;color:var(--mu);font-size:13px;text-align:right}.sval:not(.nochev):after{content:" ›";color:var(--dim);font-size:16px}.srow.on .sval:not(.nochev):after{content:" ⌄"}
 .sed{padding:2px 14px 14px;border-bottom:1px solid var(--line)}.snote{font-size:11px;color:var(--dim);margin-top:6px;line-height:1.5}
-.lanes{display:grid;grid-template-columns:76px 1fr 48px;column-gap:8px;row-gap:9px;align-items:center;font-size:12px}
+.pvn{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--mu);margin:2px 0 8px;flex-wrap:wrap}.pvn b{color:var(--tx)}.pvn i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid;margin-right:5px;vertical-align:0}.lanes{display:grid;grid-template-columns:76px 1fr 48px;column-gap:8px;row-gap:9px;align-items:center;font-size:12px}
 .ltr{position:relative;height:24px;background:var(--card2);border-radius:7px}
 .ltr i{position:absolute;top:0;bottom:0;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-style:normal;white-space:nowrap;overflow:hidden}
 .lend{text-align:right;line-height:1.1}.lend span{display:block;font-size:9px;color:var(--dim)}.lend b{font-size:12px}
@@ -5025,6 +5025,16 @@ const bedOf = S => {
   const [h, m] = wakeOf(S).split(":").map(Number);
   return String((h + 16) % 24).padStart(2, "0") + ":" + String(m).padStart(2, "0");
 };
+const roadPlan = (S, TL) => [[TL.cutStart, S.startWeight], [TL.eid, S.goalWeight], [TL.bulkStart, S.goalWeight], [TL.bulkEnd, S.goalWeight + S.bulkWeeks * 0.3]];
+const planAt = (plan, d) => {
+  if (d <= plan[0][0]) return plan[0][1];
+  for (let i = 1; i < plan.length; i++) if (d <= plan[i][0]) {
+    const [a, va] = plan[i - 1],
+      [b, vb] = plan[i];
+    return va + (vb - va) * (diffDays(a, d) / (diffDays(a, b) || 1));
+  }
+  return plan[plan.length - 1][1];
+};
 function PlanScreen() {
   const A = useContext(Ctx);
   const {
@@ -5067,8 +5077,7 @@ function PlanScreen() {
       B = 128;
     const X = d => L + diffDays(x0, d) / span * (R - L);
     const pts = A.dws.filter(p => p.date >= addDays(x0, -7));
-    const bulkGoal = S.goalWeight + S.bulkWeeks * 0.3;
-    const plan = [[x0, S.startWeight], [TL.eid, S.goalWeight], [TL.bulkStart, S.goalWeight], [x1, bulkGoal]];
+    const plan = roadPlan(S, TL);
     const ys = [...pts.map(p => p.kg), ...plan.map(p => p[1])];
     const lo = Math.floor(Math.min(...ys) - 1),
       hi = Math.ceil(Math.max(...ys) + 1);
@@ -5079,6 +5088,7 @@ function PlanScreen() {
     const months = [];
     for (let d = x0.slice(0, 8) + "01"; d <= x1; d = addDays(d, 32).slice(0, 8) + "01") if (d >= x0) months.push(d);
     const last = pts[pts.length - 1];
+    const pNow = planAt(plan, today);
     return React.createElement("svg", {
       viewBox: `0 0 ${W} ${H + 22}`,
       style: {
@@ -5121,9 +5131,16 @@ function PlanScreen() {
     }, "goal ", S.goalWeight), React.createElement("polyline", {
       points: plan.map(([d, v]) => X(d) + "," + Y(v)).join(" "),
       fill: "none",
-      stroke: "#5a6272",
+      stroke: "#8a93a6",
       strokeWidth: "1.5",
       strokeDasharray: "5 4"
+    }), React.createElement("circle", {
+      cx: X(today),
+      cy: Y(pNow),
+      r: "3.5",
+      fill: "#0a0c10",
+      stroke: "#8a93a6",
+      strokeWidth: "1.5"
     }), pts.length > 1 && React.createElement("polyline", {
       points: pts.map(p => X(p.date) + "," + Y(p.kg)).join(" "),
       fill: "none",
@@ -5144,13 +5161,7 @@ function PlanScreen() {
       y2: B,
       stroke: "#eef0f4",
       opacity: ".45"
-    }), last && React.createElement("text", {
-      x: Math.min(X(today) + 4, R - 48),
-      y: T + 10,
-      fontSize: "9",
-      fontWeight: "700",
-      fill: "#eef0f4"
-    }, "NOW ", fmtKg(last.kg)), marks.map(([d, m], i) => React.createElement("text", {
+    }), marks.map(([d, m], i) => React.createElement("text", {
       key: i,
       x: X(d),
       y: B + 14,
@@ -5221,7 +5232,26 @@ function PlanScreen() {
     style: {
       fontSize: 11
     }
-  }, ph.name.toLowerCase(), " · week ", Math.max(1, A.phaseWeek), " of ", ph.weeks)), React.createElement(Roadmap, null), React.createElement("div", {
+  }, ph.name.toLowerCase(), " · week ", Math.max(1, A.phaseWeek), " of ", ph.weeks)), React.createElement(Roadmap, null), latestKg && today >= TL.cutStart && React.createElement("div", {
+    className: "pvn"
+  }, React.createElement("span", null, React.createElement("i", {
+    style: {
+      borderColor: "#8a93a6"
+    }
+  }), "Plan today ", React.createElement("b", null, fmtKg(Math.round(planAt(roadPlan(S, TL), today) * 10) / 10))), React.createElement("span", null, React.createElement("i", {
+    style: {
+      background: ph.color,
+      borderColor: ph.color
+    }
+  }), "You ", React.createElement("b", null, fmtKg(latestKg))), (() => {
+    const g = Math.round((latestKg - planAt(roadPlan(S, TL), today)) * 10) / 10;
+    return React.createElement("span", {
+      style: {
+        color: g <= 0 ? "var(--ok)" : "var(--lo)",
+        fontWeight: 700
+      }
+    }, g <= 0 ? g === 0 ? "on plan" : Math.abs(g).toFixed(1) + " kg ahead" : g.toFixed(1) + " kg behind");
+  })()), React.createElement("div", {
     className: "dim",
     style: {
       display: "flex",

@@ -129,7 +129,7 @@ button.chip,a.chip{cursor:pointer}
 .sic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--card);flex-shrink:0;font-weight:700}
 .sval{margin-left:auto;color:var(--mu);font-size:13px;text-align:right}.sval:not(.nochev):after{content:" ›";color:var(--dim);font-size:16px}.srow.on .sval:not(.nochev):after{content:" ⌄"}
 .sed{padding:2px 14px 14px;border-bottom:1px solid var(--line)}.snote{font-size:11px;color:var(--dim);margin-top:6px;line-height:1.5}
-.lanes{display:grid;grid-template-columns:76px 1fr 48px;column-gap:8px;row-gap:9px;align-items:center;font-size:12px}
+.pvn{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--mu);margin:2px 0 8px;flex-wrap:wrap}.pvn b{color:var(--tx)}.pvn i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid;margin-right:5px;vertical-align:0}.lanes{display:grid;grid-template-columns:76px 1fr 48px;column-gap:8px;row-gap:9px;align-items:center;font-size:12px}
 .ltr{position:relative;height:24px;background:var(--card2);border-radius:7px}
 .ltr i{position:absolute;top:0;bottom:0;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-style:normal;white-space:nowrap;overflow:hidden}
 .lend{text-align:right;line-height:1.1}.lend span{display:block;font-size:9px;color:var(--dim)}.lend b{font-size:12px}
