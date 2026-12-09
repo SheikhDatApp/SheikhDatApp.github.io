@@ -19,7 +19,7 @@ function PlanScreen() {
     : f ? [["🌅 Breakfast", 420, "#fb923c", 40, 25, 18, "3 eggs + egg whites, 1 bread, veg"], ["☀️ Lunch", 550, "#60a5fa", 50, 45, 17, "180 g chicken, 1 cup rice, salad + 1 tsp oil"], ["🌙 Dinner (before gym)", 520, "#a78bfa", 45, 50, 15, "170 g lean meat or fish, rice or potato, veg"], ["🥤 After gym", 360, "#34d399", 35, 40, 10, "Whey shake + banana or 3 dates"]]
     : [["🌅 Breakfast", 25, "#fb923c"], ["☀️ Lunch", 30, "#60a5fa"], ["🌙 Dinner", 30, "#a78bfa"], ["🍎 Snack / shake", 15, "#34d399"]];
 
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(2); // opens on Day
   const [sub, setSub] = useState(0);
   const [musSel, setMusSel] = useState(null);
   const [ruleSel, setRuleSel] = useState(null);
@@ -86,7 +86,7 @@ function PlanScreen() {
 
   return (
     <>
-      <div className="seg">{["Roadmap", "Training", "Day", "Rules"].map((t, i) => <button key={t} className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}</div>
+      <div className="seg">{[["Day", 2], ["Roadmap", 0], ["Training", 1], ["Rules", 3]].map(([t, i]) => <button key={t} className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}</div>
 
       {tab === 0 && <>
         <div className="tile" style={{ padding: 16 }}>

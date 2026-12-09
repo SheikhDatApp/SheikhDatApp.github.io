@@ -4952,7 +4952,7 @@ function PlanScreen() {
   const fat = ph.fat,
     carb = Math.round((k - prot * 4 - fat * 9) / 4);
   const meals = ram ? [["🌇 Iftar", 700, "#fb923c", 55, 75, 22, "Dates + water + soup, then 150 g chicken or fish, 1 cup rice, salad"], ["🏋️ After training", 650, "#a78bfa", 60, 70, 18, "Train 1–2 h after iftar · lean meat + rice/potato, or shake + oats + banana"], ["🌙 Suhoor", 650, "#60a5fa", 55, 55, 25, "Eggs + labneh/cheese, oats or bread, laban · water through the night"]] : f ? [["🌅 Breakfast", 420, "#fb923c", 40, 25, 18, "3 eggs + egg whites, 1 bread, veg"], ["☀️ Lunch", 550, "#60a5fa", 50, 45, 17, "180 g chicken, 1 cup rice, salad + 1 tsp oil"], ["🌙 Dinner (before gym)", 520, "#a78bfa", 45, 50, 15, "170 g lean meat or fish, rice or potato, veg"], ["🥤 After gym", 360, "#34d399", 35, 40, 10, "Whey shake + banana or 3 dates"]] : [["🌅 Breakfast", 25, "#fb923c"], ["☀️ Lunch", 30, "#60a5fa"], ["🌙 Dinner", 30, "#a78bfa"], ["🍎 Snack / shake", 15, "#34d399"]];
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(2);
   const [sub, setSub] = useState(0);
   const [musSel, setMusSel] = useState(null);
   const [ruleSel, setRuleSel] = useState(null);
@@ -5103,7 +5103,7 @@ function PlanScreen() {
   const days2 = n => Math.max(0, diffDays(today, n));
   return React.createElement(React.Fragment, null, React.createElement("div", {
     className: "seg"
-  }, ["Roadmap", "Training", "Day", "Rules"].map((t, i) => React.createElement("button", {
+  }, [["Day", 2], ["Roadmap", 0], ["Training", 1], ["Rules", 3]].map(([t, i]) => React.createElement("button", {
     key: t,
     className: tab === i ? "on" : "",
     onClick: () => setTab(i)
