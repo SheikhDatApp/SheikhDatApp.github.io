@@ -4,8 +4,9 @@
 function TodayScreen() {
   const A = useContext(Ctx);
   const { D, today, S, ph, phaseWeek, isDeload, mult, phaseDone, cardioPlan, selDate, setSelDate, editDate, setEditDate, logDate } = A;
-  const [wOff, setWOff] = useState(0);
-  const date = selDate || today;
+  const resumed = !selDate && editDate && editDate < today ? editDate : null; // still logging a past day after leaving the app
+  const date = selDate || resumed || today;
+  const [wOff, setWOff] = useState(() => (date < addDays(today, -((dowOf(today) + 1) % 7)) ? 1 : 0));
   const editing = date !== today && editDate === date && date < today;
   const preview = date !== today && !editing;
   const pick = d => { setSelDate(d === today ? null : d); setEditDate(null); setSwapOpen(false); };

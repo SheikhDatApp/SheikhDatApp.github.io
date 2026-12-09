@@ -12,7 +12,10 @@ function App() {
   const [view, setView] = useState("today");
   const [planSheet, setPlanSheet] = useState(false);
   const [selDate, setSelDate] = useState(null);
-  const [editDate, setEditDate] = useState(null); // a past day opened for logging
+  // a past day opened for logging — remembered across app switches until "Done" (or 12 h pass)
+  const EDIT_KEY = "recomp:editDate";
+  const [editDate, setEditDateRaw] = useState(() => { try { const v = JSON.parse(localStorage.getItem(EDIT_KEY) || "null"); return v && Date.now() - v.at < 12 * 3600e3 ? v.date : null; } catch (e) { return null; } });
+  const setEditDate = d => { setEditDateRaw(d); try { if (d) localStorage.setItem(EDIT_KEY, JSON.stringify({ date: d, at: Date.now() })); else localStorage.removeItem(EDIT_KEY); } catch (e) {} };
   const logDate = editDate && editDate < today ? editDate : today;
   const logRef = useRef(logDate); logRef.current = logDate;
   const [openSec, setOpenSec] = useState({});
@@ -298,7 +301,7 @@ function App() {
         </main>
         <nav className="tabbar">
           {[["today", "Today"], ["week", "Week"], ["progress", "Progress"], ["plan", "Plan"]].map(([k, l]) => (
-            <button key={k} className={"tab" + (view === k ? " on" : "")} onClick={() => { setView(k); if (k === "today") { setSelDate(null); setEditDate(null); } window.scrollTo(0, 0); }}>{ICONS[k]}{l}</button>
+            <button key={k} className={"tab" + (view === k ? " on" : "")} onClick={() => { setView(k); if (k === "today") setSelDate(null); window.scrollTo(0, 0); }}>{ICONS[k]}{l}</button>
           ))}
         </nav>
       </div>

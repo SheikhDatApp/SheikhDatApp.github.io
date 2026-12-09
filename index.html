@@ -1236,7 +1236,24 @@ function App() {
   const [view, setView] = useState("today");
   const [planSheet, setPlanSheet] = useState(false);
   const [selDate, setSelDate] = useState(null);
-  const [editDate, setEditDate] = useState(null);
+  const EDIT_KEY = "recomp:editDate";
+  const [editDate, setEditDateRaw] = useState(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(EDIT_KEY) || "null");
+      return v && Date.now() - v.at < 12 * 3600e3 ? v.date : null;
+    } catch (e) {
+      return null;
+    }
+  });
+  const setEditDate = d => {
+    setEditDateRaw(d);
+    try {
+      if (d) localStorage.setItem(EDIT_KEY, JSON.stringify({
+        date: d,
+        at: Date.now()
+      }));else localStorage.removeItem(EDIT_KEY);
+    } catch (e) {}
+  };
   const logDate = editDate && editDate < today ? editDate : today;
   const logRef = useRef(logDate);
   logRef.current = logDate;
@@ -2046,10 +2063,7 @@ function App() {
     className: "tab" + (view === k ? " on" : ""),
     onClick: () => {
       setView(k);
-      if (k === "today") {
-        setSelDate(null);
-        setEditDate(null);
-      }
+      if (k === "today") setSelDate(null);
       window.scrollTo(0, 0);
     }
   }, ICONS[k], l)))));
@@ -2490,8 +2504,9 @@ function TodayScreen() {
     setEditDate,
     logDate
   } = A;
-  const [wOff, setWOff] = useState(0);
-  const date = selDate || today;
+  const resumed = !selDate && editDate && editDate < today ? editDate : null;
+  const date = selDate || resumed || today;
+  const [wOff, setWOff] = useState(() => date < addDays(today, -((dowOf(today) + 1) % 7)) ? 1 : 0);
   const editing = date !== today && editDate === date && date < today;
   const preview = date !== today && !editing;
   const pick = d => {
