@@ -2908,7 +2908,10 @@ function TodayScreen() {
   const highRefeed = A.isRefeed(ld) && dl.kcal != null && dl.kcal > 2500;
   const missed = (() => {
     if (preview || editing || isLift) return null;
-    for (let i = 1; i <= 3; i++) {
+    const [wh, wm] = wakeOf(S).split(":").map(Number);
+    const nr = nowRiyadh();
+    const beforeWake = nr.getHours() * 60 + nr.getMinutes() < wh * 60 + wm;
+    for (let i = beforeWake ? 2 : 1; i <= 3; i++) {
       const d = addDays(today, -i);
       const k = schedFor(d);
       if (d >= A.P.start && DAYS[k].kind === "lift" && !liftedOn(D, d) && !dayOf(D, d).missedOk) return {

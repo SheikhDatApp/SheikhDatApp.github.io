@@ -50,7 +50,9 @@ function TodayScreen() {
   // a lift day in the last 3 days with nothing logged → offer to do it today (only on a non-lift day)
   const missed = (() => {
     if (preview || editing || isLift) return null;
-    for (let i = 1; i <= 3; i++) { const d = addDays(today, -i); const k = schedFor(d);
+    // yesterday isn't "missed" until your wake time today (late-night sessions still count for it)
+    const [wh, wm] = wakeOf(S).split(":").map(Number); const nr = nowRiyadh(); const beforeWake = nr.getHours() * 60 + nr.getMinutes() < wh * 60 + wm;
+    for (let i = beforeWake ? 2 : 1; i <= 3; i++) { const d = addDays(today, -i); const k = schedFor(d);
       if (d >= A.P.start && DAYS[k].kind === "lift" && !liftedOn(D, d) && !dayOf(D, d).missedOk) return { d, k }; }
     return null;
   })();
