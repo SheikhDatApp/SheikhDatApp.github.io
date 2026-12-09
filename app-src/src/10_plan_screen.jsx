@@ -4,6 +4,9 @@
 // "06:00" + d hours → "6 am" / "midnight" / "2:30 pm"
 const clockAt = (bed, d) => { const [hh, mm] = (bed || "06:00").split(":").map(Number); const m = ((hh * 60 + mm + d * 60) % 1440 + 1440) % 1440; const h = Math.floor(m / 60), mi = m % 60;
   if (!mi && h === 0) return "midnight"; if (!mi && h === 12) return "noon"; return (h % 12 || 12) + (mi ? ":" + String(mi).padStart(2, "0") : "") + (h < 12 ? " am" : " pm"); };
+// wake time (setting) → bedtime, with a fixed 8 h of sleep. Older saved "bedtime" is converted.
+const wakeOf = S => S.wake || (S.bedtime ? (() => { const [h, m] = S.bedtime.split(":").map(Number); return String((h + 8) % 24).padStart(2, "0") + ":" + String(m).padStart(2, "0"); })() : "14:00");
+const bedOf = S => { const [h, m] = wakeOf(S).split(":").map(Number); return String((h + 16) % 24).padStart(2, "0") + ":" + String(m).padStart(2, "0"); };
 function PlanScreen() {
   const A = useContext(Ctx);
   const { D, S, ph, today, saveSettings, latestKg, P, TL } = A;
@@ -22,7 +25,7 @@ function PlanScreen() {
   const [ruleSel, setRuleSel] = useState(null);
   const [mealSel, setMealSel] = useState(null);
   const pid = A.phaseId === "minicut" ? "cut" : A.phaseId;
-  const at = d => clockAt(S.bedtime, d);
+  const at = d => clockAt(bedOf(S), d);
   const cp = A.cardioPlan;
   const cheat = ph.kcalFri !== k;
   const phases = [["Cut", "#2dd4bf", TL.cutStart, TL.cutEnd, "cut", "1,850 kcal · 10k steps"], ["Ramadan · gentle cut", "#a3e635", TL.ramStart, TL.ramEnd, "ramadan", "2,000 kcal · week 1 deload"],
@@ -70,28 +73,6 @@ function PlanScreen() {
     return MUSCLE_ORDER.filter(m => tot[m]).map(m => [m, Math.round(tot[m]), by[m]]);
   })();
 
-  // ---------- 24 h day clock ----------
-  const bedH = (() => { const [h, m] = (S.bedtime || "06:00").split(":").map(Number); return h + m / 60; })();
-  const hh = d => ((bedH + d) % 24 + 24) % 24;
-  const clock = ram
-    ? { gym: [19.5, 21], walk: [21, 21.5], meals: [[18, "🌇"], [21.7, "🏋️"], [hh(-1.5), "🌙"]] }
-    : { gym: [hh(-5), hh(-3.5)], walk: [hh(-3.5), hh(-3)], meals: [[hh(8.5), "🌅"], [hh(12), "☀️"], [hh(-7.5), "🌙"], [hh(-2.8), "🥤"]] };
-  const DayClock = () => {
-    const cx = 80, cy = 80; const pt = (h, r) => { const a = (h / 24) * 2 * Math.PI - Math.PI / 2; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
-    const arc = (h1, h2, r, col, w) => { const [x1, y1] = pt(h1, r), [x2, y2] = pt(h2, r); const large = ((h2 - h1 + 24) % 24) > 12 ? 1 : 0; return <path d={`M${x1} ${y1} A${r} ${r} 0 ${large} 1 ${x2} ${y2}`} stroke={col} strokeWidth={w} fill="none" strokeLinecap="round" />; };
-    return (
-      <svg viewBox="0 0 160 160" style={{ width: 150, flexShrink: 0 }}>
-        <circle cx="80" cy="80" r="62" fill="none" stroke="#1a1e27" strokeWidth="14" />
-        {arc(hh(0), hh(8), 62, "#818cf8", 14)}{arc(clock.gym[0], clock.gym[1], 62, "#a78bfa", 14)}{arc(clock.walk[0], clock.walk[1], 62, "#34d399", 14)}
-        {arc(hh(-6), hh(0), 47, "#fb7185", 3)}
-        {clock.meals.map(([h, e]) => { const [x, y] = pt(h, 62); return <g key={e}><circle cx={x} cy={y} r="9" fill="#13161d" stroke="#fbbf24" strokeWidth="1.5" /><text x={x} y={y + 4} fontSize="9" textAnchor="middle">{e}</text></g>; })}
-        {[[0, "12a"], [6, "6a"], [12, "12p"], [18, "6p"]].map(([h, l]) => { const [x, y] = pt(h, 33); return <text key={l} x={x} y={y + 3} fontSize="8" fill="#5a6272" textAnchor="middle">{l}</text>; })}
-        <text x="80" y="79" fontSize="16" fontWeight="700" fill="#eef0f4" textAnchor="middle">{k.toLocaleString()}</text>
-        <text x="80" y="91" fontSize="8" fill="#8b93a3" textAnchor="middle">kcal · {prot} g P</text>
-      </svg>
-    );
-  };
-  const fmtH = h => { const H = Math.floor(h) % 24, M = Math.round((h % 1) * 60); return clockAt(String(H).padStart(2, "0") + ":" + String(M).padStart(2, "0"), 0); };
   const mealRows = meals.map(([n, p, c, mp, mc, mf, ex]) => mp != null ? { n, kcal: p, P: mp, C: mc, F: mf, ex } : { n, kcal: Math.round(k * p / 100), P: Math.round(prot * p / 100), C: Math.round(carb * p / 100), F: Math.round(fat * p / 100), ex: "" });
   const carbD = mealRows.every(m => m.C != null) && meals[0][3] != null ? mealRows.reduce((t, m) => t + m.C, 0) : carb; // match the meal table when meals have grams
   const pctP = Math.round(prot * 4.1 / k * 100), pctC = Math.round(carbD * 4.1 / k * 100);
@@ -148,19 +129,31 @@ function PlanScreen() {
       {tab === 2 && <>
         <div className="seg2">{["Schedule", "Macros", "Supplements"].map((t, i) => <button key={t} className={sub === i ? "on" : ""} onClick={() => setSub(i)}>{t}</button>)}</div>
         {sub === 0 && <div className="tile" style={{ padding: 16 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}><b style={{ fontSize: 15 }}>Your day</b><span className="dim" style={{ fontSize: 11 }}>from bedtime {at(0)}</span></div>
-          <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-            <DayClock />
-            <div className="cklist">
-              <div><i style={{ background: "#818cf8" }} /><b>Sleep</b><span>{at(0)} – {at(8)}</span></div>
-              <div><i style={{ background: "#a78bfa" }} /><b>Gym</b><span>{ram ? "1–2 h after iftar" : "start by " + at(-3)}</span></div>
-              <div><i style={{ background: "#34d399" }} /><b>Walk</b><span>after lifts</span></div>
-              <div><i style={{ background: "#fb7185" }} /><b>No caffeine</b><span>after {at(-6)}</span></div>
-              <div><i style={{ background: "#fbbf24" }} /><b>Meals</b><span>{meals.length} · tap below</span></div>
-            </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 12 }}><b style={{ fontSize: 15 }}>Your day</b><span className="dim" style={{ fontSize: 11 }}>{at(8)} → {at(0)}</span></div>
+          {(() => { const P = o => (o / 16) * 100; // 16 waking hours
+            const lanes = ram
+              ? [["🍽", "Eating", "#fbbf24", [[0, 16, "iftar → suhoor", "#fbbf24"]], null, "suhoor"],
+                 ["🏋️", "Gym", "#a78bfa", [[0, 15, "1–2 h after iftar", "#a78bfa"], [15, 16, "", "#a78bfa22"]], 15],
+                 ["☕", "Caffeine", "#fb7185", [[0, 10, "OK", "#fb7185"], [10, 16, "stop", "#fb718522", "var(--rf)"]], 10]]
+              : [["🍽", "Eating", "#fbbf24", [[0, 13, "meals", "#fbbf24"], [13, 16, "light", "#fbbf2433", "var(--lo)"]], 13],
+                 ["🏋️", "Gym", "#a78bfa", [[0, 15, "any time", "#a78bfa"], [15, 16, "", "#a78bfa22"]], 15],
+                 ["☕", "Caffeine", "#fb7185", [[0, 10, "OK", "#fb7185"], [10, 16, "stop", "#fb718522", "var(--rf)"]], 10]];
+            return <>
+              <div className="lanes">{lanes.map(([ic, n, c, segs, end, alt]) => <React.Fragment key={n}>
+                <div>{ic} {n}</div>
+                <div className="ltr">{segs.map(([a, b, l, bg, col]) => <i key={a} style={{ left: P(a) + "%", width: P(b) - P(a) + "%", background: bg, color: col || "#0a0c10" }}>{l}</i>)}</div>
+                <div className="lend"><span>until</span><b style={{ color: c }}>{end != null ? at(8 + end) : alt}</b></div>
+              </React.Fragment>)}</div>
+              <div className="lax">{[0, 4, 8, 12, 16].map(o => <span key={o} style={{ left: P(o) + "%" }}>{at(8 + o)}</span>)}</div>
+            </>; })()}
+          <div className="lrules">
+            <div>🍚 <span><b>Eat a meal</b> 1–3 h before the gym · <b>protein</b> within 2 h after</span></div>
+            <div>🍽 <span><b>Last big meal</b> 3 h before sleep · after that a shake or yogurt only</span></div>
+            <div>☕ <span><b>Caffeine</b> stops 6 h before sleep</span></div>
+            <div>🏋️ <span><b>Finish training</b> 1 h+ before sleep</span></div>
           </div>
           <div className="mealtiles" style={{ gridTemplateColumns: `repeat(${mealRows.length},1fr)` }}>
-            {mealRows.map((m, i) => <div key={m.n} className={mealSel === i ? "on" : ""} onClick={() => setMealSel(mealSel === i ? null : i)}><span>{m.n.split(" ")[0]}</span><b>{m.kcal}</b>P {m.P}{clock.meals[i] && <small>{fmtH(clock.meals[i][0])}</small>}</div>)}
+            {mealRows.map((m, i) => <div key={m.n} className={mealSel === i ? "on" : ""} onClick={() => setMealSel(mealSel === i ? null : i)}><span>{m.n.split(" ")[0]}</span><b>{m.kcal}</b>P {m.P}</div>)}
           </div>
           {mealSel != null && mealRows[mealSel] && <div className="sub mu"><b style={{ color: "var(--tx)" }}>{mealRows[mealSel].n.replace(/^\S+\s/, "")}</b> · {mealRows[mealSel].ex || "your choice of protein + carbs"}</div>}
         </div>}
@@ -239,8 +232,8 @@ function SettingsSheet() {
 
       <div className="slbl">SCHEDULE</div>
       <div className="sgrp">
-        <Row k="bed" ic="🌙" label="Bedtime" value={clockAt(S.bedtime, 0)} />
-        {ed === "bed" && <div className="sed"><input className="field" style={{ margin: 0 }} type="time" value={S.bedtime || "06:00"} onChange={e => e.target.value && saveSettings({ bedtime: e.target.value })} /><div className="snote">Sets your sleep, training and caffeine times.</div></div>}
+        <Row k="bed" ic="⏰" label="Wake time" value={clockAt(wakeOf(S), 0)} />
+        {ed === "bed" && <div className="sed"><input className="field" style={{ margin: 0 }} type="time" value={wakeOf(S)} onChange={e => e.target.value && saveSettings({ wake: e.target.value })} /><div className="snote">Sleep is 8 h before this. Sets your eating, gym and caffeine deadlines.</div></div>}
         <Row k="cm" ic="🍕" label="Cheat-meal day" value={DAY_NAMES[S.refeedDow]} />
         {ed === "cm" && <div className="sed"><select className="sel" style={{ width: "100%" }} value={S.refeedDow} onChange={e => saveSettings({ refeedDow: +e.target.value })}>{WEEK_ORDER.map(dw => <option key={dw} value={dw}>{DAY_NAMES[dw]}</option>)}</select></div>}
         <Row k="dl" ic="½" label={"Deload weeks · " + ph.name.toLowerCase()} value={ph.deload.length ? ph.deload.join(" · ") : "none"} />
