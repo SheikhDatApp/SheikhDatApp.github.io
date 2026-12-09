@@ -223,8 +223,10 @@ function App() {
   // 📌 "next time" weight for an exercise; overrides the automatic target until a newer session is logged
   const pinFor = id => { const p = ((S.pins || {})[id]); if (p) return p; return COACH_PINS.w[id] != null ? { w: COACH_PINS.w[id], date: COACH_PINS.date, coach: true } : null; };
   const setPin = (id, w) => apply(d => { const cur = d.settings || {}; const pins = { ...(cur.pins || {}) }; pins[id] = w == null ? { w: null, date: riyadhDateStr() } : { w, date: riyadhDateStr() }; return putSettings(d, { ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}), pins, planV: PLAN_V }); });
-  const saveSettings = patch => apply(d => { const cur = d.settings || {}; return putSettings(d, { ...migrateSettings({ ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}) }), ...patch, planV: PLAN_V }); });
+  const saveSettings = patch => { if (patch.dayEnd) { try { localStorage.setItem(DAY_END_KEY, patch.dayEnd); } catch (e) {} } return saveSettingsRaw(patch); };
+  const saveSettingsRaw = patch => apply(d => { const cur = d.settings || {}; return putSettings(d, { ...migrateSettings({ ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}) }), ...patch, planV: PLAN_V }); });
 
+  useEffect(() => { try { if (S.dayEnd && localStorage.getItem(DAY_END_KEY) !== S.dayEnd) { localStorage.setItem(DAY_END_KEY, S.dayEnd); setTick(t => t + 1); } } catch (e) {} }, [S.dayEnd]);
   const A = { signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
     saveSettings,
     syncState, lastSync, user, handleSignOut, tick };

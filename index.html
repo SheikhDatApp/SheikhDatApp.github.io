@@ -36,8 +36,19 @@ const nowRiyadh = () => {
   return new Date(d.getTime() + (d.getTimezoneOffset() + RIYADH_OFFSET_MIN) * 60000);
 };
 const P2 = n => String(n).padStart(2, "0");
+const DAY_END_KEY = "recomp:dayEnd";
+const dayEndMin = () => {
+  try {
+    const v = localStorage.getItem(DAY_END_KEY);
+    if (v && /^\d\d:\d\d$/.test(v)) {
+      const [h, m] = v.split(":").map(Number);
+      return h * 60 + m;
+    }
+  } catch (e) {}
+  return 360;
+};
 const riyadhDateStr = () => {
-  const d = nowRiyadh();
+  const d = new Date(nowRiyadh().getTime() - dayEndMin() * 60000);
   return `${d.getFullYear()}-${P2(d.getMonth() + 1)}-${P2(d.getDate())}`;
 };
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -69,6 +80,7 @@ const DEFAULT_SETTINGS = {
   waistGoal: 88,
   refeedDow: 5,
   bedtime: "06:00",
+  dayEnd: "06:00",
   ramadanStart: "2027-02-08",
   ramadanEnd: "2027-03-08"
 };
@@ -1742,7 +1754,15 @@ function App() {
       planV: PLAN_V
     });
   });
-  const saveSettings = patch => apply(d => {
+  const saveSettings = patch => {
+    if (patch.dayEnd) {
+      try {
+        localStorage.setItem(DAY_END_KEY, patch.dayEnd);
+      } catch (e) {}
+    }
+    return saveSettingsRaw(patch);
+  };
+  const saveSettingsRaw = patch => apply(d => {
     const cur = d.settings || {};
     return putSettings(d, {
       ...migrateSettings({
@@ -1753,6 +1773,14 @@ function App() {
       planV: PLAN_V
     });
   });
+  useEffect(() => {
+    try {
+      if (S.dayEnd && localStorage.getItem(DAY_END_KEY) !== S.dayEnd) {
+        localStorage.setItem(DAY_END_KEY, S.dayEnd);
+        setTick(t => t + 1);
+      }
+    } catch (e) {}
+  }, [S.dayEnd]);
   const A = {
     signOut: window._sb && user ? handleSignOut : null,
     planSheet,
@@ -4926,6 +4954,29 @@ function PlanScreen() {
       bedtime: e.target.value
     })
   }), React.createElement("div", {
+    className: "dim",
+    style: {
+      fontSize: 10,
+      fontWeight: 700,
+      marginBottom: 4
+    }
+  }, "MY DAY ENDS AT"), React.createElement("input", {
+    className: "field",
+    style: {
+      margin: 0
+    },
+    type: "time",
+    value: S.dayEnd || "06:00",
+    onChange: e => e.target.value && saveSettings({
+      dayEnd: e.target.value
+    })
+  }), React.createElement("div", {
+    className: "dim",
+    style: {
+      fontSize: 11,
+      margin: "4px 0 12px"
+    }
+  }, "Anything logged before this time counts for the day before — e.g. a 1 am session counts for yesterday."), React.createElement("div", {
     className: "dim",
     style: {
       fontSize: 10,

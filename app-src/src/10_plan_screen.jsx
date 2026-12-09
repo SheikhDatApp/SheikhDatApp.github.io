@@ -176,6 +176,9 @@ function PlanScreen() {
           <div className="dim" style={{ fontSize: 11, marginBottom: 12 }}>Yellow = deload (half the sets, normal weights). Outlined = this week.</div>
           <div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>USUAL BEDTIME (sets your sleep, training and caffeine times)</div>
           <input className="field" style={{ margin: "0 0 12px" }} type="time" value={S.bedtime || "06:00"} onChange={e => e.target.value && saveSettings({ bedtime: e.target.value })} />
+          <div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>MY DAY ENDS AT</div>
+          <input className="field" style={{ margin: 0 }} type="time" value={S.dayEnd || "06:00"} onChange={e => e.target.value && saveSettings({ dayEnd: e.target.value })} />
+          <div className="dim" style={{ fontSize: 11, margin: "4px 0 12px" }}>Anything logged before this time counts for the day before — e.g. a 1 am session counts for yesterday.</div>
           <div className="dim" style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>DEFAULT REFEED DAY</div>
           <select className="sel" style={{ width: "100%" }} value={S.refeedDow} onChange={e => saveSettings({ refeedDow: +e.target.value })}>
             {WEEK_ORDER.map(dw => <option key={dw} value={dw}>{DAY_NAMES[dw]}</option>)}
