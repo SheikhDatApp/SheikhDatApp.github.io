@@ -66,6 +66,7 @@ const DAYS = {
       { id: "leg_curl", wu: 1, n: "Seated Leg Curl", s: 3, r: "10–12", rest: "60s", tip: "Seated, not lying: sitting puts the hamstrings on a stretch, and seated curls grew them more in research. Lean slightly forward, control the way up." },
       { id: "calf_standing", n: "Calf Raise (standing)", s: 4, r: "15–20", rest: "60s", tip: "Pause 2 sec in the bottom stretch every rep. When full reps fail, finish with a few bottom-half reps — the stretched position is what grows calves." },
       { id: "machine_crunch", n: "Machine Crunch", s: 3, r: "10–15", rest: "60s", tip: "Curl your ribs toward your hips, don't pull with the arms. 1 sec squeeze, slow return. Fixed path = easy to feel the abs." },
+      { id: "hanging_knee_raise", n: "Hanging Knee Raise", s: 3, r: "12–20", rest: "60s", bw: true, tip: "Hang still. Bring the knees up toward the chest and curl the pelvis up at the top — the curl is what works the lower abs, not just lifting the knees. Slow 2-sec lowering, no swinging. Easy at 20 → swap to the Hanging Leg Raise (straighter legs) or hold a dumbbell between the feet." },
     ] },
   UB: { name: "Upper B", short: "UP·B", kind: "lift", color: "#c084fc", icon: "▲", focus: "Incline, rows, side + rear delts, arms",
     ex: [
@@ -80,10 +81,11 @@ const DAYS = {
     ex: [
       { id: "leg_curl", wu: 2, n: "Seated Leg Curl", s: 4, r: "10–12", rest: "75s", tip: "Seated, not lying: in research seated curls grew the hamstrings more (+14% vs +9%). Lean slightly forward, full stretch, slow 3-sec lowering. Lying curl is the backup if the machine is busy." },
       { id: "leg_press_high", wu: 1, n: "Leg Press (feet high & wide)", s: 3, r: "12–15", rest: "90s", tip: "Feet high and a bit wider on the platform, toes slightly out — shifts the work to glutes and hamstrings. Stop the depth before your lower back lifts off the pad." },
+      { id: "calf_leg_press", n: "Calf Press on Leg Press", s: 4, r: "15–20", rest: "60s", start: "80–100", tip: "Legs straight (knees soft): straight-leg calf work grew the calves far more than seated in research. Do it right after the leg press — same machine. Balls of the feet on the bottom edge, 2-sec stretch at the bottom, full squeeze." },
       { id: "leg_extension", n: "Leg Extension", s: 3, r: "12–15", rest: "60s", start: "light — find 15 comfortable reps", tip: "Grows the rectus femoris (front-centre quad) that squats and leg presses miss. Lean back a little, knees in line with the pivot. 1-sec squeeze at the top, slow lowering. Stop if the knee hurts." },
       { id: "back_extension", n: "45° Back Extension", s: 3, r: "12–15", rest: "60s", bw: true, tip: "Pad just below your hip bones. Hinge at the hips, chin tucked, squeeze the glutes to come up to a straight line — no arching past it. Bodyweight first; hold a plate only when 3 × 15 is easy. Stop if your lower back hurts." },
-          { id: "calf_leg_press", n: "Calf Press on Leg Press", s: 4, r: "15–20", rest: "60s", start: "80–100", tip: "Legs straight (knees soft): straight-leg calf work grew the calves far more than seated in research. Balls of the feet on the bottom edge, 2-sec stretch at the bottom, full squeeze." },
       { id: "cable_crunch", n: "Cable Crunch", s: 3, r: "10–15", rest: "60s", tip: "Kneel facing the cable, rope by your head. Curl your ribs down toward your hips — round the spine, don't just bend at the hips. Hold 1 sec squeezed, return slowly to a full stretch. Hips stay still." },
+      { id: "cable_woodchop", n: "Cable Woodchop (high to low)", s: 3, r: "10–12", rest: "60s", tip: "Cable set high, stand side-on. Pull diagonally across the body down to the opposite hip, rotating through the torso with arms fairly straight; pivot the back foot. Slow return. Do both sides per set — log the stack weight and reps per side." },
     ] },
   WALK: { name: "Walk Day", short: "WALK", kind: "walk", color: "#34d399", icon: "◉", focus: "Park walk + recovery. No lifting.", ex: [] },
   REFEED: { name: "Rest Day", short: "REST", kind: "walk", color: "#fb7185", icon: "◉", focus: "No workout. Full rest — steps only.", ex: [] }, // key kept as REFEED for saved data
@@ -157,7 +159,11 @@ const ALT_EX = [
   { id: "machine_tricep_ext", n: "Triceps Extension Machine", tip: "Elbows on the pad, full extension, slow return to a deep bend." },
   { id: "pendulum_squat", n: "Pendulum Squat", tip: "Back flat on the pad, feet mid-platform. Deep, controlled, drive through the whole foot." },
   { id: "smith_calf_raise", n: "Smith Calf Raise (standing)", tip: "Balls of the feet on a plate, knees soft. 2-sec stretch at the bottom, full squeeze." },
-  { id: "hanging_knee_raise", n: "Hanging Knee Raise", bw: true, tip: "Hang still, curl the pelvis up as the knees rise. No swinging." },
+  { id: "captains_chair_raise", n: "Captain's Chair Leg Raise", bw: true, tip: "Back on the pad, forearms on the rests. Raise the legs and curl the pelvis up, slow lowering." },
+  { id: "reverse_crunch", n: "Reverse Crunch (bench)", bw: true, tip: "Lie on a bench holding behind the head. Roll the hips up off the bench toward the chest, slow lowering." },
+  { id: "rotary_torso", n: "Rotary Torso Machine", tip: "Sit tall, rotate through the torso under control, slow return. Both sides per set." },
+  { id: "pallof_press", n: "Pallof Press (cable)", tip: "Stand side-on to a chest-high cable, press the handle straight out and hold 2–3 sec without letting it twist you. Both sides per set." },
+  { id: "hanging_leg_raise", n: "Hanging Leg Raise", bw: true, tip: "Harder version: legs straight or slightly bent, raise to hip height or higher while curling the pelvis up. Slow lowering, no swinging." },
   { id: "smith_incline_press", n: "Smith Incline Press", tip: "30–45° bench, bar to upper chest, press. Log plates + bar as the machine shows." },
   { id: "db_overhead_ext", n: "DB Overhead Extension (two hands)", tip: "One dumbbell held with both hands behind the head, elbows in, deep stretch, extend. Log the dumbbell's weight." },
   { id: "skull_crusher", n: "EZ Skull Crusher", tip: "Lower the bar behind the head for a deep stretch, elbows in, extend." },
@@ -199,6 +205,8 @@ const ALTS = {
   back_extension: [["cable_pull_through", null], ["back_ext_machine", null], ["rdl", null]],
   calf_leg_press: [["calf_standing", 1], ["smith_calf_raise", 0.5]],
   cable_crunch: [["machine_crunch", 1.6], ["hanging_knee_raise", null]],
+  hanging_knee_raise: [["captains_chair_raise", null], ["reverse_crunch", null], ["hanging_leg_raise", null]],
+  cable_woodchop: [["pallof_press", 1], ["rotary_torso", null]],
 };
 // the exercise definition used for an alternative (planned sets/reps/rest are kept)
 const altDef = id => {
@@ -231,5 +239,5 @@ const MUSCLE_MAP = {
   ez_curl: { Biceps: 1 }, preacher_curl: { Biceps: 1 }, rope_pushdown: { Triceps: 1 }, overhead_tricep_ext: { Triceps: 1 },
   hack_squat: { Quads: 1, Glutes: 0.5 }, leg_press: { Quads: 1, Glutes: 0.5 }, leg_press_high: { Quads: 1, Glutes: 1, Hamstrings: 0.5 }, leg_extension: { Quads: 1 },
   leg_curl: { Hamstrings: 1 }, back_extension: { Hamstrings: 1, Glutes: 1 },
-  calf_standing: { Calves: 1 }, calf_leg_press: { Calves: 1 }, machine_crunch: { Abs: 1 }, cable_crunch: { Abs: 1 },
+  calf_standing: { Calves: 1 }, calf_leg_press: { Calves: 1 }, machine_crunch: { Abs: 1 }, cable_crunch: { Abs: 1 }, hanging_knee_raise: { Abs: 1 }, cable_woodchop: { Abs: 1 },
 };
