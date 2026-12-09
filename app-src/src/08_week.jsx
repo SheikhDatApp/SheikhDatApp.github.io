@@ -60,6 +60,7 @@ function WeekScreen() {
         <div className="mu" style={{ fontSize: 13, marginTop: 6, lineHeight: 1.6 }}>{verdict.b}</div>
         <div className="dim" style={{ fontSize: 11, marginTop: 8 }}>14-day trend · target {ph.rate.ideal} kg/wk</div>
       </div>
+      <CopyWeek w={w} from={from} to={to} lf={lf} lt={lt} hasLast={hasLast} />
 
       <Card>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
@@ -128,3 +129,49 @@ function WeekScreen() {
 }
 
 
+
+
+// ---------- "Copy for Claude": a compact text summary of a week to paste into the chat ----------
+const EFF = { e: "easy", r: "right", h: "grinder" };
+function weekText(A, wk, from, to) {
+  const { D, ph, S, P } = A; const days = Array.from({ length: diffDays(from, to) + 1 }, (_, i) => addDays(from, i));
+  const n = v => (v == null ? "—" : Math.round(v).toLocaleString());
+  const out = [];
+  out.push(`RECOMP · ${ph.name} week ${wk} · ${fmtD(from)}–${fmtD(to)}${(ph.deload || []).includes(wk) ? " · DELOAD" : ""}`);
+  out.push(`Targets: ${ph.kcalBase.toLocaleString()} kcal (cheat day ${ph.kcalFri.toLocaleString()}) · ${ph.protein} g protein · ${ph.steps / 1000}k steps · 7 h+ sleep · goal ${S.goalWeight} kg / waist ≤ ${S.waistGoal}`);
+  const wa = weightAvgIn(D, from, to), sl = dailyAvg(D, "sleep", from, to);
+  out.push(`Week: avg weight ${wa ? wa.toFixed(1) : "—"} · avg kcal ${n(dailyAvg(D, "kcal", from, to))} · avg protein ${n(dailyAvg(D, "protein", from, to))} · avg steps ${n(dailyAvg(D, "steps", from, to))} · avg sleep ${sl ? sl.toFixed(1) + " h" : "—"} · lifts ${sessionsIn(D, from, to)}/4 · walking ${Math.round(walkMinIn(D, from, to))} min`);
+  days.forEach(d => {
+    const x = (D.days || {})[d] || {}; const dd = DAYS[schedFor(d)];
+    const bits = [];
+    if (x.weight != null) bits.push(x.weight + " kg"); if (x.kcal != null) bits.push(x.kcal.toLocaleString() + " kcal"); if (x.protein != null) bits.push("P " + x.protein);
+    if (x.steps != null) bits.push(x.steps.toLocaleString() + " steps"); if (x.sleep != null) bits.push("sleep " + x.sleep.toFixed(1) + " h");
+    (x.walks || []).forEach(w => bits.push(`${w.type} ${w.min} min${w.speed ? " " + w.speed + " km/h" : ""}${w.incline ? " " + w.incline + "%" : ""}${w.hr ? " HR " + w.hr : ""}`));
+    out.push(`\n${DAY_SHORT[dowOf(d)]} ${fmtD(d)} · ${dd.name}${A.isRefeed(d) ? " · cheat day" : ""}: ${bits.length ? bits.join(" · ") : "nothing logged"}`);
+    Object.keys(x.lifts || {}).forEach(id => { const sets = x.lifts[id].filter(setFilled); if (!sets.length) return;
+      out.push(`  ${exName(id)}: ${sets.map(s => (s.w != null ? s.w : "BW") + "×" + (s.r != null ? s.r : "?") + (s.done ? "" : "(not ticked)")).join(", ")}${(x.effort || {})[id] ? " · felt " + EFF[x.effort[id]] : ""}`); });
+    Object.keys(x.exNotes || {}).forEach(id => out.push(`  note ${exName(id)}: ${x.exNotes[id]}`));
+    if (x.note) out.push(`  day note: ${x.note}`);
+  });
+  const ms = measurementList(D).filter(m => m.date >= from && m.date <= to);
+  ms.forEach(m => out.push(`\nMeasured ${fmtD(m.date)}: ` + Object.keys(m).filter(k => !["id", "date", "_t", "deleted"].includes(k)).map(k => k + " " + m[k]).join(" · ")));
+  return out.join("\n");
+}
+function CopyWeek({ w, from, to, lf, lt, hasLast }) {
+  const A = useContext(Ctx); const [msg, setMsg] = useState("");
+  const copy = async (wk, a, b) => {
+    const t = weekText(A, wk, a, b);
+    let ok = false;
+    try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {
+      try { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); document.body.removeChild(ta); } catch (e2) {}
+    }
+    setMsg(ok ? "Copied ✓ — paste it in the chat" : "Couldn't copy on this device"); setTimeout(() => setMsg(""), 3000);
+  };
+  return (
+    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <button className="btn sm primary" onClick={() => copy(w, from, to)}>📋 Copy week for Claude</button>
+      {hasLast && <button className="btn sm" onClick={() => copy(w - 1, lf, lt)}>Last week</button>}
+      {msg && <span className="mu" style={{ fontSize: 11 }}>{msg}</span>}
+    </div>
+  );
+}

@@ -56,7 +56,7 @@ function PlanScreen() {
         </div>
         <Lbl>RULES</Lbl>
         <div className="tile" style={{ padding: "4px 16px" }}>
-          <Rule i="↑" t="Progression" d="Top of the range on every set → up a step. 2+ sets below → down. The app sets it." />
+          <Rule i="↑" t="Progression" d="Top of the range on every set → up a step. 2+ sets below → down. Last set Easy → bigger jump · Grinder → hold." />
           <Rule i="🎯" t="Effort" d="Compounds 1–2 reps left · isolation 0–1 · clean reps only" />
           <Rule i="⏱" t="Rest" d="Compounds 2–3 min · isolation 60–90 s" />
           <Rule i="½" c="var(--lo)" t={"Deload · week " + (ph.deload.length ? ph.deload.join(" + ") : "—")} d="Half the sets, same weights. Early if 2 of: lifts ↓ · joints ache · under 6 h sleep" />
@@ -199,6 +199,11 @@ function PlanScreen() {
           </div>
           <div className="dim" style={{ fontSize: 11, marginTop: 6, lineHeight: 1.6 }}>Adjust after the moon sighting. The cut ends the day before; the waist goal decides when the bulk starts.</div>
         </div>
+        <button className="btn" style={{ width: "100%", marginTop: 18 }} onClick={() => {
+          const blob = new Blob([JSON.stringify(D, null, 1)], { type: "application/json" }); const url = URL.createObjectURL(blob);
+          const a = document.createElement("a"); a.href = url; a.download = "recomp-backup-" + today + ".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+        }}>⬇ Download my data</button>
+        <div className="dim" style={{ fontSize: 11, marginTop: 6 }}>A full backup of everything you've logged, as a JSON file. Keep it somewhere safe.</div>
         {A.signOut && <button className="btn" style={{ width: "100%", marginTop: 18, color: "var(--bad)" }} onClick={() => { A.setPlanSheet(false); A.signOut(); }}>Sign out</button>}
       </div></div>}
     </>

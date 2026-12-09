@@ -99,6 +99,13 @@ button.chip,a.chip{cursor:pointer}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:40}
 .sheetin{background:var(--card);border-top-left-radius:22px;border-top-right-radius:22px;width:100%;max-width:480px;margin:0 auto;padding:10px 18px 34px;max-height:88vh;overflow:auto}
 .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.rest{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:30;display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:99px;padding:8px 10px 8px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+.rest.done{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card2))}
+.rest b{font-size:20px;min-width:52px}.rest .rn{font-size:11px;color:var(--mu);max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rest button{all:unset;cursor:pointer;font-size:12px;font-weight:700;color:var(--mu);padding:6px 9px;border-radius:99px;background:var(--card)}
+.eff{display:flex;gap:6px;margin:4px 0 10px;align-items:center}.eff span{font-size:11px;color:var(--dim);margin-right:2px}
+.eff button{all:unset;cursor:pointer;flex:1;text-align:center;font-size:12px;font-weight:600;padding:7px 0;border-radius:10px;border:1px solid var(--line);color:var(--mu)}
+.eff button.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
 .gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;
 
@@ -189,3 +196,30 @@ const ICONS = {
   progress: <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>,
   plan: <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" /></svg>,
 };
+
+// ---------- rest timer ----------
+let _ac = null;
+const unlockBeep = () => { try { _ac = _ac || new (window.AudioContext || window.webkitAudioContext)(); if (_ac.state === "suspended") _ac.resume(); } catch (e) {} };
+const beep = () => {
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  try { if (!_ac) return; [0, 0.25].forEach(t => { const o = _ac.createOscillator(), g = _ac.createGain(); o.frequency.value = 880; o.connect(g); g.connect(_ac.destination); g.gain.setValueAtTime(0.25, _ac.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, _ac.currentTime + t + 0.2); o.start(_ac.currentTime + t); o.stop(_ac.currentTime + t + 0.22); }); } catch (e) {}
+};
+// "75s" → 75 · "60–90s" → 75 · "2–3 min" → 150
+const restSeconds = txt => { const n = String(txt || "").match(/\d+(\.\d+)?/g); if (!n) return 90; const v = n.reduce((a, b) => a + +b, 0) / n.length; return Math.round(/min/.test(txt) ? v * 60 : v); };
+function RestTimer() {
+  const A = useContext(Ctx); const r = A.rest;
+  const [, force] = useState(0); const beeped = useRef(false);
+  useEffect(() => { beeped.current = r.end <= Date.now(); const i = setInterval(() => force(x => x + 1), 250); return () => clearInterval(i); }, [r.end]);
+  const left = Math.ceil((r.end - Date.now()) / 1000);
+  if (left <= 0 && !beeped.current) { beeped.current = true; beep(); }
+  if (left < -60) { setTimeout(() => A.setRest(null), 0); return null; }
+  const t = Math.abs(left), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, "0");
+  return (
+    <div className={"rest" + (left <= 0 ? " done" : "")}>
+      <div><b style={{ color: left <= 0 ? "var(--ok)" : "var(--tx)" }}>{left <= 0 ? "Go" : mm + ":" + ss}</b><div className="rn">{left <= 0 ? "next set" : "rest · " + r.name}</div></div>
+      {left > 0 && <button onClick={() => A.setRest({ ...r, end: r.end - 15000 })}>−15</button>}
+      {left > 0 && <button onClick={() => A.setRest({ ...r, end: r.end + 15000 })}>+15</button>}
+      <button onClick={() => A.setRest(null)}>✕</button>
+    </div>
+  );
+}

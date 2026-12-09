@@ -11,6 +11,10 @@ function App() {
   OVERRIDES = swapMap(D);
   const [view, setView] = useState("today");
   const [planSheet, setPlanSheet] = useState(false);
+  // rest timer: stored as an end time so it survives switching apps
+  const [rest, setRestRaw] = useState(() => { try { const r = JSON.parse(localStorage.getItem("recomp:rest") || "null"); return r && r.end > Date.now() - 60000 ? r : null; } catch (e) { return null; } });
+  const setRest = r => { setRestRaw(r); try { r ? localStorage.setItem("recomp:rest", JSON.stringify(r)) : localStorage.removeItem("recomp:rest"); } catch (e) {} };
+  const startRest = (sec, name) => { unlockBeep(); setRest({ end: Date.now() + sec * 1000, total: sec, name }); };
   const [selDate, setSelDate] = useState(null);
   // a past day opened for logging — remembered across app switches until "Done" (or 12 h pass)
   const EDIT_KEY = "recomp:editDate";
@@ -221,6 +225,8 @@ function App() {
   const dismissMissed = date => apply(d => setDayField(d, date, "missedOk", true));
   const resetWeek = dates => apply(d => { let n = d; dates.forEach(x => { const o = dayOf(n, x).swap; if (o) { n = setSwap(n, x, null); if ((dayOf(n, o.with).swap || {}).with === x) n = setSwap(n, o.with, null); } if (dayOf(n, x).refeed) n = setDayField(n, x, "refeed", undefined); }); return n; });
   // optional comments, exported with your data
+  // how the last set felt: "e" easy · "r" right · "h" grinder — tunes the next target
+  const setEffort = (exId, v) => apply(d => editDay(d, logRef.current, x => { const m = { ...(x.effort || {}) }; if (v) m[exId] = v; else delete m[exId]; return { ...x, effort: Object.keys(m).length ? m : undefined }; }));
   const setNote = text => apply(d => setDayField(d, logRef.current, "note", text && text.length ? text : undefined));
   const setExNote = (exId, text) => apply(d => editDay(d, logRef.current, x => { const m = { ...(x.exNotes || {}) }; if (text && text.length) m[exId] = text; else delete m[exId]; return { ...x, exNotes: Object.keys(m).length ? m : undefined }; }));
   // 📌 "next time" weight for an exercise; overrides the automatic target until a newer session is logged
@@ -228,7 +234,7 @@ function App() {
   const setPin = (id, w) => apply(d => { const cur = d.settings || {}; const pins = { ...(cur.pins || {}) }; pins[id] = w == null ? { w: null, date: riyadhDateStr() } : { w, date: riyadhDateStr() }; return putSettings(d, { ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}), pins, planV: PLAN_V }); });
   const saveSettings = patch => apply(d => { const cur = d.settings || {}; return putSettings(d, { ...migrateSettings({ ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}) }), ...patch, planV: PLAN_V }); });
 
-  const A = { signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
+  const A = { setEffort, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
     saveSettings,
     syncState, lastSync, user, handleSignOut, tick };
 
@@ -295,6 +301,7 @@ function App() {
         </header>
         <main className="main">
           {view === "today" && <TodayScreen />}
+          {rest && <RestTimer />}
           {view === "week" && <WeekScreen />}
           {view === "progress" && <ProgressScreen />}
           {view === "plan" && <PlanScreen />}

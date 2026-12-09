@@ -1235,6 +1235,28 @@ function App() {
   OVERRIDES = swapMap(D);
   const [view, setView] = useState("today");
   const [planSheet, setPlanSheet] = useState(false);
+  const [rest, setRestRaw] = useState(() => {
+    try {
+      const r = JSON.parse(localStorage.getItem("recomp:rest") || "null");
+      return r && r.end > Date.now() - 60000 ? r : null;
+    } catch (e) {
+      return null;
+    }
+  });
+  const setRest = r => {
+    setRestRaw(r);
+    try {
+      r ? localStorage.setItem("recomp:rest", JSON.stringify(r)) : localStorage.removeItem("recomp:rest");
+    } catch (e) {}
+  };
+  const startRest = (sec, name) => {
+    unlockBeep();
+    setRest({
+      end: Date.now() + sec * 1000,
+      total: sec,
+      name
+    });
+  };
   const [selDate, setSelDate] = useState(null);
   const EDIT_KEY = "recomp:editDate";
   const [editDate, setEditDateRaw] = useState(() => {
@@ -1720,6 +1742,16 @@ function App() {
     });
     return n;
   });
+  const setEffort = (exId, v) => apply(d => editDay(d, logRef.current, x => {
+    const m = {
+      ...(x.effort || {})
+    };
+    if (v) m[exId] = v;else delete m[exId];
+    return {
+      ...x,
+      effort: Object.keys(m).length ? m : undefined
+    };
+  }));
   const setNote = text => apply(d => setDayField(d, logRef.current, "note", text && text.length ? text : undefined));
   const setExNote = (exId, text) => apply(d => editDay(d, logRef.current, x => {
     const m = {
@@ -1771,6 +1803,10 @@ function App() {
     });
   });
   const A = {
+    setEffort,
+    rest,
+    setRest,
+    startRest,
     signOut: window._sb && user ? handleSignOut : null,
     planSheet,
     setPlanSheet,
@@ -2056,7 +2092,7 @@ function App() {
     d: "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
   })))))), React.createElement("main", {
     className: "main"
-  }, view === "today" && React.createElement(TodayScreen, null), view === "week" && React.createElement(WeekScreen, null), view === "progress" && React.createElement(ProgressScreen, null), view === "plan" && React.createElement(PlanScreen, null)), React.createElement("nav", {
+  }, view === "today" && React.createElement(TodayScreen, null), rest && React.createElement(RestTimer, null), view === "week" && React.createElement(WeekScreen, null), view === "progress" && React.createElement(ProgressScreen, null), view === "plan" && React.createElement(PlanScreen, null)), React.createElement("nav", {
     className: "tabbar"
   }, [["today", "Today"], ["week", "Week"], ["progress", "Progress"], ["plan", "Plan"]].map(([k, l]) => React.createElement("button", {
     key: k,
@@ -2166,6 +2202,13 @@ button.chip,a.chip{cursor:pointer}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:40}
 .sheetin{background:var(--card);border-top-left-radius:22px;border-top-right-radius:22px;width:100%;max-width:480px;margin:0 auto;padding:10px 18px 34px;max-height:88vh;overflow:auto}
 .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.rest{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:30;display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:99px;padding:8px 10px 8px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+.rest.done{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card2))}
+.rest b{font-size:20px;min-width:52px}.rest .rn{font-size:11px;color:var(--mu);max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rest button{all:unset;cursor:pointer;font-size:12px;font-weight:700;color:var(--mu);padding:6px 9px;border-radius:99px;background:var(--card)}
+.eff{display:flex;gap:6px;margin:4px 0 10px;align-items:center}.eff span{font-size:11px;color:var(--dim);margin-right:2px}
+.eff button{all:unset;cursor:pointer;flex:1;text-align:center;font-size:12px;font-weight:600;padding:7px 0;border-radius:10px;border:1px solid var(--line);color:var(--mu)}
+.eff button.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
 .gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;
 const Card = ({
@@ -2486,6 +2529,82 @@ const ICONS = {
     d: "M4 6h16M4 12h16M4 18h10"
   }))
 };
+let _ac = null;
+const unlockBeep = () => {
+  try {
+    _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (_ac.state === "suspended") _ac.resume();
+  } catch (e) {}
+};
+const beep = () => {
+  try {
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  } catch (e) {}
+  try {
+    if (!_ac) return;
+    [0, 0.25].forEach(t => {
+      const o = _ac.createOscillator(),
+        g = _ac.createGain();
+      o.frequency.value = 880;
+      o.connect(g);
+      g.connect(_ac.destination);
+      g.gain.setValueAtTime(0.25, _ac.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.001, _ac.currentTime + t + 0.2);
+      o.start(_ac.currentTime + t);
+      o.stop(_ac.currentTime + t + 0.22);
+    });
+  } catch (e) {}
+};
+const restSeconds = txt => {
+  const n = String(txt || "").match(/\d+(\.\d+)?/g);
+  if (!n) return 90;
+  const v = n.reduce((a, b) => a + +b, 0) / n.length;
+  return Math.round(/min/.test(txt) ? v * 60 : v);
+};
+function RestTimer() {
+  const A = useContext(Ctx);
+  const r = A.rest;
+  const [, force] = useState(0);
+  const beeped = useRef(false);
+  useEffect(() => {
+    beeped.current = r.end <= Date.now();
+    const i = setInterval(() => force(x => x + 1), 250);
+    return () => clearInterval(i);
+  }, [r.end]);
+  const left = Math.ceil((r.end - Date.now()) / 1000);
+  if (left <= 0 && !beeped.current) {
+    beeped.current = true;
+    beep();
+  }
+  if (left < -60) {
+    setTimeout(() => A.setRest(null), 0);
+    return null;
+  }
+  const t = Math.abs(left),
+    mm = Math.floor(t / 60),
+    ss = String(t % 60).padStart(2, "0");
+  return React.createElement("div", {
+    className: "rest" + (left <= 0 ? " done" : "")
+  }, React.createElement("div", null, React.createElement("b", {
+    style: {
+      color: left <= 0 ? "var(--ok)" : "var(--tx)"
+    }
+  }, left <= 0 ? "Go" : mm + ":" + ss), React.createElement("div", {
+    className: "rn"
+  }, left <= 0 ? "next set" : "rest · " + r.name)), left > 0 && React.createElement("button", {
+    onClick: () => A.setRest({
+      ...r,
+      end: r.end - 15000
+    })
+  }, "−15"), left > 0 && React.createElement("button", {
+    onClick: () => A.setRest({
+      ...r,
+      end: r.end + 15000
+    })
+  }, "+15"), React.createElement("button", {
+    onClick: () => A.setRest(null)
+  }, "✕"));
+}
 function TodayScreen() {
   const A = useContext(Ctx);
   const {
@@ -2989,7 +3108,8 @@ function LiftList({
     const entries = exHistory(D, ex.id);
     const bw = !!ex.bw;
     const last = lastSession(entries, today);
-    let prog = bw ? null : nextTarget(ex, entries, last, rmin, rmax, mult, today);
+    const lastEff = last ? (dayOf(D, last.date).effort || {})[ex.id] : null;
+    let prog = bw ? null : nextTarget(ex, entries, last, rmin, rmax, mult, today, lastEff);
     const pin = bw ? null : A.pinFor(ex.id);
     const pinActive = pin && pin.w != null && (!last || pin.date >= last.date);
     if (pinActive) prog = {
@@ -3116,9 +3236,22 @@ function LiftList({
             if (st.r == null) patch.r = rmin;
           }
           A.setSet(ex.id, nS, si, patch);
+          if (!on) A.startRest(restSeconds(ex.rest), ex.n);
         }
       }, "✓"));
-    }), React.createElement("div", {
+    }), !readOnly && done === nS && (() => {
+      const ef = (dayOf(D, showDate).effort || {})[ex.id];
+      return React.createElement("div", {
+        className: "eff"
+      }, React.createElement("span", null, "Last set felt"), [["e", "Easy", "var(--ok)"], ["r", "Right", "var(--acc)"], ["h", "Grinder", "var(--lo)"]].map(([v, l, c]) => React.createElement("button", {
+        key: v,
+        className: ef === v ? "on" : "",
+        style: {
+          "--c": c
+        },
+        onClick: () => A.setEffort(ex.id, ef === v ? null : v)
+      }, l)));
+    })(), React.createElement("div", {
       className: "mini"
     }, React.createElement("a", {
       className: pn === "form" ? "on" : "",
@@ -3396,7 +3529,7 @@ function SleepInput({
   }, "min"));
 }
 const loadStep = (ex, w) => ex.db ? w >= 40 ? 4 : 2 : w < 15 ? 1.25 : 2.5;
-function nextTarget(ex, hist, last, rmin, rmax, mult, today) {
+function nextTarget(ex, hist, last, rmin, rmax, mult, today, eff) {
   const recent = last && last.date >= addDays(today, -56) ? last : null;
   if (!recent) {
     const b = workingBest(hist, rmin);
@@ -3412,11 +3545,19 @@ function nextTarget(ex, hist, last, rmin, rmax, mult, today) {
   let w = top,
     dir = "";
   if (atTop.every(s => (s.r || 0) >= rmax)) {
-    w = top + step;
-    dir = "up";
+    if (eff === "h") {
+      w = top;
+      dir = "";
+    } else {
+      w = top + step * (eff === "e" ? 2 : 1);
+      dir = "up";
+    }
   } else if (atTop.filter(s => (s.r || 0) < rmin).length > 1) {
     w = Math.max(step, top - step);
     dir = "down";
+  } else if (eff === "e" && atTop.every(s => (s.r || 0) >= rmin)) {
+    w = top + step;
+    dir = "up";
   }
   return {
     w: mult < 1 ? roundTo(w * mult, step) : w,
@@ -3682,7 +3823,14 @@ function WeekScreen() {
       fontSize: 11,
       marginTop: 8
     }
-  }, "14-day trend · target ", ph.rate.ideal, " kg/wk")), React.createElement(Card, null, React.createElement("div", {
+  }, "14-day trend · target ", ph.rate.ideal, " kg/wk")), React.createElement(CopyWeek, {
+    w: w,
+    from: from,
+    to: to,
+    lf: lf,
+    lt: lt,
+    hasLast: hasLast
+  }), React.createElement(Card, null, React.createElement("div", {
     style: {
       display: "flex",
       justifyContent: "space-between",
@@ -3822,6 +3970,99 @@ function WeekScreen() {
     className: "ghost",
     onClick: () => A.removeWalk(c.date, c.i)
   }, "✕")))));
+}
+const EFF = {
+  e: "easy",
+  r: "right",
+  h: "grinder"
+};
+function weekText(A, wk, from, to) {
+  const {
+    D,
+    ph,
+    S,
+    P
+  } = A;
+  const days = Array.from({
+    length: diffDays(from, to) + 1
+  }, (_, i) => addDays(from, i));
+  const n = v => v == null ? "—" : Math.round(v).toLocaleString();
+  const out = [];
+  out.push(`RECOMP · ${ph.name} week ${wk} · ${fmtD(from)}–${fmtD(to)}${(ph.deload || []).includes(wk) ? " · DELOAD" : ""}`);
+  out.push(`Targets: ${ph.kcalBase.toLocaleString()} kcal (cheat day ${ph.kcalFri.toLocaleString()}) · ${ph.protein} g protein · ${ph.steps / 1000}k steps · 7 h+ sleep · goal ${S.goalWeight} kg / waist ≤ ${S.waistGoal}`);
+  const wa = weightAvgIn(D, from, to),
+    sl = dailyAvg(D, "sleep", from, to);
+  out.push(`Week: avg weight ${wa ? wa.toFixed(1) : "—"} · avg kcal ${n(dailyAvg(D, "kcal", from, to))} · avg protein ${n(dailyAvg(D, "protein", from, to))} · avg steps ${n(dailyAvg(D, "steps", from, to))} · avg sleep ${sl ? sl.toFixed(1) + " h" : "—"} · lifts ${sessionsIn(D, from, to)}/4 · walking ${Math.round(walkMinIn(D, from, to))} min`);
+  days.forEach(d => {
+    const x = (D.days || {})[d] || {};
+    const dd = DAYS[schedFor(d)];
+    const bits = [];
+    if (x.weight != null) bits.push(x.weight + " kg");
+    if (x.kcal != null) bits.push(x.kcal.toLocaleString() + " kcal");
+    if (x.protein != null) bits.push("P " + x.protein);
+    if (x.steps != null) bits.push(x.steps.toLocaleString() + " steps");
+    if (x.sleep != null) bits.push("sleep " + x.sleep.toFixed(1) + " h");
+    (x.walks || []).forEach(w => bits.push(`${w.type} ${w.min} min${w.speed ? " " + w.speed + " km/h" : ""}${w.incline ? " " + w.incline + "%" : ""}${w.hr ? " HR " + w.hr : ""}`));
+    out.push(`\n${DAY_SHORT[dowOf(d)]} ${fmtD(d)} · ${dd.name}${A.isRefeed(d) ? " · cheat day" : ""}: ${bits.length ? bits.join(" · ") : "nothing logged"}`);
+    Object.keys(x.lifts || {}).forEach(id => {
+      const sets = x.lifts[id].filter(setFilled);
+      if (!sets.length) return;
+      out.push(`  ${exName(id)}: ${sets.map(s => (s.w != null ? s.w : "BW") + "×" + (s.r != null ? s.r : "?") + (s.done ? "" : "(not ticked)")).join(", ")}${(x.effort || {})[id] ? " · felt " + EFF[x.effort[id]] : ""}`);
+    });
+    Object.keys(x.exNotes || {}).forEach(id => out.push(`  note ${exName(id)}: ${x.exNotes[id]}`));
+    if (x.note) out.push(`  day note: ${x.note}`);
+  });
+  const ms = measurementList(D).filter(m => m.date >= from && m.date <= to);
+  ms.forEach(m => out.push(`\nMeasured ${fmtD(m.date)}: ` + Object.keys(m).filter(k => !["id", "date", "_t", "deleted"].includes(k)).map(k => k + " " + m[k]).join(" · ")));
+  return out.join("\n");
+}
+function CopyWeek({
+  w,
+  from,
+  to,
+  lf,
+  lt,
+  hasLast
+}) {
+  const A = useContext(Ctx);
+  const [msg, setMsg] = useState("");
+  const copy = async (wk, a, b) => {
+    const t = weekText(A, wk, a, b);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(t);
+      ok = true;
+    } catch (e) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = t;
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch (e2) {}
+    }
+    setMsg(ok ? "Copied ✓ — paste it in the chat" : "Couldn't copy on this device");
+    setTimeout(() => setMsg(""), 3000);
+  };
+  return React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      alignItems: "center"
+    }
+  }, React.createElement("button", {
+    className: "btn sm primary",
+    onClick: () => copy(w, from, to)
+  }, "📋 Copy week for Claude"), hasLast && React.createElement("button", {
+    className: "btn sm",
+    onClick: () => copy(w - 1, lf, lt)
+  }, "Last week"), msg && React.createElement("span", {
+    className: "mu",
+    style: {
+      fontSize: 11
+    }
+  }, msg));
 }
 function ProgressScreen() {
   const A = useContext(Ctx);
@@ -4414,7 +4655,7 @@ function PlanScreen() {
   }, React.createElement(Rule, {
     i: "↑",
     t: "Progression",
-    d: "Top of the range on every set → up a step. 2+ sets below → down. The app sets it."
+    d: "Top of the range on every set → up a step. 2+ sets below → down. Last set Easy → bigger jump · Grinder → hold."
   }), React.createElement(Rule, {
     i: "🎯",
     t: "Effort",
@@ -5065,7 +5306,32 @@ function PlanScreen() {
       marginTop: 6,
       lineHeight: 1.6
     }
-  }, "Adjust after the moon sighting. The cut ends the day before; the waist goal decides when the bulk starts.")), A.signOut && React.createElement("button", {
+  }, "Adjust after the moon sighting. The cut ends the day before; the waist goal decides when the bulk starts.")), React.createElement("button", {
+    className: "btn",
+    style: {
+      width: "100%",
+      marginTop: 18
+    },
+    onClick: () => {
+      const blob = new Blob([JSON.stringify(D, null, 1)], {
+        type: "application/json"
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "recomp-backup-" + today + ".json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+  }, "⬇ Download my data"), React.createElement("div", {
+    className: "dim",
+    style: {
+      fontSize: 11,
+      marginTop: 6
+    }
+  }, "A full backup of everything you've logged, as a JSON file. Keep it somewhere safe."), A.signOut && React.createElement("button", {
     className: "btn",
     style: {
       width: "100%",

@@ -173,7 +173,8 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
         const entries = exHistory(D, ex.id);
         const bw = !!ex.bw;
         const last = lastSession(entries, today);
-        let prog = bw ? null : nextTarget(ex, entries, last, rmin, rmax, mult, today);
+        const lastEff = last ? (dayOf(D, last.date).effort || {})[ex.id] : null;
+        let prog = bw ? null : nextTarget(ex, entries, last, rmin, rmax, mult, today, lastEff);
         const pin = bw ? null : A.pinFor(ex.id);
         const pinActive = pin && pin.w != null && (!last || pin.date >= last.date);
         if (pinActive) prog = { w: mult < 1 ? roundTo(pin.w * mult, loadStep(ex, pin.w)) : pin.w, dir: pin.coach ? "coach" : "pin" };
@@ -216,10 +217,14 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
                         const patch = { done: !on };
                         if (!on) { if (!bw && st.w == null && target != null) patch.w = target; if (st.r == null) patch.r = rmin; }
                         A.setSet(ex.id, nS, si, patch);
+                        if (!on) A.startRest(restSeconds(ex.rest), ex.n);
                       }}>✓</button>
                     </div>
                   );
                 })}
+                {!readOnly && done === nS && (() => { const ef = (dayOf(D, showDate).effort || {})[ex.id];
+                  return <div className="eff"><span>Last set felt</span>{[["e", "Easy", "var(--ok)"], ["r", "Right", "var(--acc)"], ["h", "Grinder", "var(--lo)"]].map(([v, l, c]) =>
+                    <button key={v} className={ef === v ? "on" : ""} style={{ "--c": c }} onClick={() => A.setEffort(ex.id, ef === v ? null : v)}>{l}</button>)}</div>; })()}
                 <div className="mini">
                   <a className={pn === "form" ? "on" : ""} onClick={() => togglePanel(ex.id, "form")}>ⓘ Form</a>
                   {!readOnly && (ex.orig || (ALTS[ex.id] || []).length > 0) && <a className={pn === "swap" ? "on" : ""} onClick={() => togglePanel(ex.id, "swap")}>⇄ Swap</a>}
@@ -309,15 +314,18 @@ function SleepInput({ value, onChange }) {
 // more than one set below the bottom of the range → come down one step; otherwise repeat.
 // No session in the last 8 weeks → 90% of your best working set.
 const loadStep = (ex, w) => (ex.db ? (w >= 40 ? 4 : 2) : w < 15 ? 1.25 : 2.5); // dumbbells logged as both added: +2 = +1 kg each
-function nextTarget(ex, hist, last, rmin, rmax, mult, today) {
+// effort of the last session's final set: "e" easy → bigger jump / move up a step even below the top of the range;
+// "h" grinder → hold instead of going up; "r" or none → normal double progression
+function nextTarget(ex, hist, last, rmin, rmax, mult, today, eff) {
   const recent = last && last.date >= addDays(today, -56) ? last : null;
   if (!recent) { const b = workingBest(hist, rmin); return b ? { w: roundTo(b.w * 0.9 * mult, loadStep(ex, b.w)), dir: "" } : null; }
   const top = Math.max(...recent.sets.map(s => s.w || 0)); if (!top) return null;
   const atTop = recent.sets.filter(s => s.w === top);
   const step = loadStep(ex, top);
   let w = top, dir = "";
-  if (atTop.every(s => (s.r || 0) >= rmax)) { w = top + step; dir = "up"; }
+  if (atTop.every(s => (s.r || 0) >= rmax)) { if (eff === "h") { w = top; dir = ""; } else { w = top + step * (eff === "e" ? 2 : 1); dir = "up"; } }
   else if (atTop.filter(s => (s.r || 0) < rmin).length > 1) { w = Math.max(step, top - step); dir = "down"; }
+  else if (eff === "e" && atTop.every(s => (s.r || 0) >= rmin)) { w = top + step; dir = "up"; }
   return { w: mult < 1 ? roundTo(w * mult, step) : w, dir };
 }
 
