@@ -41,27 +41,21 @@ const PHASES = {
 };
 
 // ---------- training ----------
-const T = {
-  squat: "FORM: First squat since August — start at 40–45 kg and own the form before adding weight. Start light. Feet shoulder-width, toes out 15–30°. Brace core, push knees out over toes, hit parallel or below, drive through mid-foot. RED FLAGS: heels rising, knees caving, butt wink.",
-  rdl: "FORM: Soft knee bend, push hips BACK not down, bar drags close to legs, flat back. Lower to a strong hamstring stretch. Feeling it in the lower back = rounding, go lighter.",
-  bulg: "FORM: Bodyweight until solid. Rear foot on bench, front foot far enough forward that the knee stays behind the toes. Torso upright, lower straight down, don't let the front knee cave. Hold something for balance for 2 weeks.",
-  thrust: "Best direct glute builder. Upper back on bench, chin tucked, drive hips up, squeeze glutes hard at the top, full lockout. Swap: cable pull-through if setup is awkward.",
-};
 const DAYS = {
   UA: { name: "Upper A", short: "UP·A", kind: "lift", color: "#a78bfa", icon: "▲", focus: "Chest · back · shoulders — the heavy upper day",
     ex: [
       { id: "bench", wu: 3, n: "Barbell Bench Press", bar: 20, s: 4, r: "6–8", rest: "2–3 min", tip: "Log plates only (the app adds a +20 kg bar note). Full range: touch your chest every rep, 3 min rest. Retract shoulder blades, feet planted, 3-second controlled descent." },
-      { id: "pulldown", wu: 1, n: "Weighted Pull-ups / Lat Pulldown", s: 4, r: "8–10", rest: "2–3 min", tip: "Use a weight that lets you get a full stretch overhead and pull to the upper chest — 50–55 for now. Full stretch at the bottom, drive elbows to hips." },
-      { id: "db_shoulder_press", wu: 1, db: true, n: "Seated DB Shoulder Press", s: 3, r: "8–10", rest: "75s", tip: "24 for now (2 × 12) — own 3 × 10 before going up. Do it fresh. Don't flare elbows too wide." },
+      { id: "pulldown", wu: 1, n: "Weighted Pull-ups / Lat Pulldown", s: 4, r: "8–10", rest: "2–3 min", tip: "Use a weight that lets you get a full stretch overhead and pull to the upper chest Full stretch at the bottom, drive elbows to hips." },
+      { id: "db_shoulder_press", wu: 1, db: true, n: "Seated DB Shoulder Press", s: 3, r: "8–10", rest: "75s", tip: "Own 3 × 10 before going up. Do it fresh. Don't flare elbows too wide." },
       { id: "cable_row_close", n: "Cable Row (close grip, V-handle)", s: 3, r: "10–12", rest: "75s", start: "55–60", tip: "Sit tall, chest up. Start each rep by pulling the shoulder blades back, then drive the elbows to your back pockets. Pause 1 sec, slow return to a full stretch. Don't lean back to move the weight." },
       { id: "lateral_raise", n: "Cable Lateral Raise", s: 4, r: "12–15", rest: "60s", tip: "Lead with the elbow, slight bend. Side delts drive width." },
-      { id: "ez_curl", n: "Barbell or EZ Curl", s: 3, r: "10–12", rest: "60s", tip: "20–22.5 for now; no splitting sets. Elbows pinned to your sides, no swinging. Lower slowly, squeeze at the top." },
+      { id: "ez_curl", n: "Barbell or EZ Curl", s: 3, r: "10–12", rest: "60s", tip: "No splitting sets. Elbows pinned to your sides, no swinging. Lower slowly, squeeze at the top." },
       { id: "rope_pushdown", n: "Tricep Rope Pushdown", s: 3, r: "10–15", rest: "60s", start: "10–12.5", tip: "Elbows pinned to your sides, lean slightly forward. Push down and spread the rope at the bottom, slow return until the forearms pass 90°. Second triceps day; Upper B's overhead extension covers the long head." },
       { id: "pec_deck", n: "Pec Deck / Machine Fly", s: 3, r: "12–15", rest: "60s", only: "bulk", tip: "Bulk only: third chest exercise. Big stretch at the open position, squeeze 1 sec at the close. Elbows slightly bent and fixed." },
     ] },
   LA: { name: "Lower A", short: "LOW·A", kind: "lift", color: "#fbbf24", icon: "▼", focus: "Quads — machine squat day (back-friendly)",
     ex: [
-      { id: "hack_squat", wu: 3, n: "Hack Squat (machine)", s: 4, r: "8–10", rest: "2–3 min", start: "light — find a weight for 10 clean reps", tip: "Back and hips flat on the pad the whole rep. Feet shoulder-width, mid-platform. Lower under control until thighs are at least parallel, drive through the whole foot. Replaces the barbell squat because of your lower-back pain — stop if the back hurts." },
+      { id: "hack_squat", wu: 3, n: "Hack Squat (machine)", s: 4, r: "8–10", rest: "2–3 min", start: "light — find a weight for 10 clean reps", tip: "Back and hips flat on the pad the whole rep. Feet shoulder-width, mid-platform. Lower under control until thighs are at least parallel, drive through the whole foot." },
       { id: "leg_press", n: "Leg Press", s: 3, r: "10–12", rest: "75s", tip: "Feet shoulder-width mid-platform, toes slightly out. Lower only until your lower back starts to lift off the pad — no deeper. Knees track over toes, never lock out. Joint ache near the hip/knee: go a little wider, toes out more, shorten the range." },
       { id: "leg_curl", wu: 1, n: "Seated Leg Curl", s: 3, r: "10–12", rest: "60s", tip: "Seated, not lying: sitting puts the hamstrings on a stretch, and seated curls grew them more in research. Lean slightly forward, control the way up." },
       { id: "calf_standing", n: "Calf Raise (standing)", s: 4, r: "15–20", rest: "60s", tip: "Pause 2 sec in the bottom stretch every rep. When full reps fail, finish with a few bottom-half reps — the stretched position is what grows calves." },
@@ -71,7 +65,7 @@ const DAYS = {
   UB: { name: "Upper B", short: "UP·B", kind: "lift", color: "#c084fc", icon: "▲", focus: "Incline, rows, side + rear delts, arms",
     ex: [
       { id: "incline_db_press", wu: 2, db: true, n: "Incline DB Press", s: 4, r: "8–12", rest: "75s", tip: "30–45° incline, squeeze at the top." },
-      { id: "chest_supported_row", wu: 1, n: "Chest-Supported Row", s: 3, r: "10–12", rest: "90s", tip: "50 for now and focus on feel. Neutral (inner) handles. Chest pinned to the pad all set. Start by squeezing the shoulder blades back, then drive the elbows past your ribs; 1 sec squeeze, slow 3-sec return to a full stretch. Log plates on both sides added." },
+      { id: "chest_supported_row", wu: 1, n: "Chest-Supported Row", s: 3, r: "10–12", rest: "90s", tip: "Focus on feel. Neutral (inner) handles. Chest pinned to the pad all set. Start by squeezing the shoulder blades back, then drive the elbows past your ribs; 1 sec squeeze, slow 3-sec return to a full stretch. Log plates on both sides added." },
       { id: "lateral_raise", n: "Cable Lateral Raise", s: 4, r: "12–15", rest: "60s", tip: "Lead with the elbow, slight bend, stop at shoulder height. Second weekly hit for side delts = shoulder width." },
       { id: "rear_delt_fly", n: "Rear Delt Machine Fly", s: 3, r: "15–20", rest: "60s", tip: "Lead with the elbows. The machine keeps your form consistent." },
       { id: "preacher_curl", n: "Machine Preacher Curl", s: 3, r: "10–12", rest: "60s", tip: "Armpits snug on the pad. Full stretch at the bottom (don't bounce), squeeze at the top. Replaces the incline curl, which hurt — easier on the front of the shoulder." },
@@ -83,7 +77,7 @@ const DAYS = {
       { id: "leg_press_high", wu: 1, n: "Leg Press (feet high & wide)", s: 3, r: "12–15", rest: "90s", tip: "Feet high and a bit wider on the platform, toes slightly out — shifts the work to glutes and hamstrings. Stop the depth before your lower back lifts off the pad." },
       { id: "calf_leg_press", n: "Calf Press on Leg Press", s: 4, r: "15–20", rest: "60s", start: "80–100", tip: "Legs straight (knees soft): straight-leg calf work grew the calves far more than seated in research. Do it right after the leg press — same machine. Balls of the feet on the bottom edge, 2-sec stretch at the bottom, full squeeze." },
       { id: "leg_extension", n: "Leg Extension", s: 3, r: "12–15", rest: "60s", start: "light — find 15 comfortable reps", tip: "Grows the rectus femoris (front-centre quad) that squats and leg presses miss. Lean back a little, knees in line with the pivot. 1-sec squeeze at the top, slow lowering. Stop if the knee hurts." },
-      { id: "back_extension", n: "45° Back Extension", s: 3, r: "12–15", rest: "60s", bw: true, tip: "Pad just below your hip bones. Hinge at the hips, chin tucked, squeeze the glutes to come up to a straight line — no arching past it. Bodyweight first; hold a plate only when 3 × 15 is easy. Stop if your lower back hurts." },
+      { id: "back_extension", n: "45° Back Extension", s: 3, r: "12–15", rest: "60s", bw: true, tip: "Pad just below your hip bones. Hinge at the hips, chin tucked, squeeze the glutes to come up to a straight line — no arching past it. Bodyweight first; hold a plate only when 3 × 15 is easy." },
       { id: "cable_crunch", n: "Cable Crunch", s: 3, r: "10–15", rest: "60s", tip: "Kneel facing the cable, rope by your head. Curl your ribs down toward your hips — round the spine, don't just bend at the hips. Hold 1 sec squeezed, return slowly to a full stretch. Hips stay still." },
       { id: "cable_woodchop", n: "Cable Woodchop (high to low)", s: 3, r: "10–12", rest: "60s", tip: "Cable set high, stand side-on. Pull diagonally across the body down to the opposite hip, rotating through the torso with arms fairly straight; pivot the back foot. Slow return. Do both sides per set — log the stack weight and reps per side." },
     ] },
@@ -136,7 +130,7 @@ const EX_ALIASES = { leg_curl: ["Leg Curl (seated or lying)"], cable_row_close: 
 // [altId, ratio]: ratio × your last weight on the planned exercise = suggested start on the alternative (rough).
 const ALT_EX = [
   { id: "chest_press_machine", n: "Chest Press Machine", tip: "Handles at mid-chest, shoulder blades back. Full stretch, press without locking out hard." },
-  { id: "smith_squat", n: "Smith Machine Squat", tip: "Feet slightly in front of the bar, back flat. Go to parallel if comfortable. Stop if your lower back hurts." },
+  { id: "smith_squat", n: "Smith Machine Squat", tip: "Feet slightly in front of the bar, back flat. Go to parallel if comfortable." },
   { id: "db_lateral_raise", n: "DB Lateral Raise", db: true, tip: "Slight lean forward, lead with the elbows, stop at shoulder height. Log both dumbbells added." },
   { id: "machine_lateral_raise", n: "Lateral Raise Machine", tip: "Pads on the outside of the elbows, lift to shoulder height, slow lowering." },
   { id: "db_curl", n: "DB Curl", db: true, tip: "Elbows pinned, rotate palms up as you curl. Log both dumbbells added." },
@@ -171,8 +165,8 @@ const ALT_EX = [
   { id: "reverse_nordic", n: "Reverse Nordic (bodyweight)", bw: true, tip: "Kneel on a pad, body straight from knees to head, lean back slowly as far as you control, return. Hold a support at first." },
   { id: "back_ext_machine", n: "Back Extension Machine (seated)", tip: "Pad on the upper back, hinge back slowly, don't hyperextend." },
   { id: "db_fly", n: "DB Fly", db: true, tip: "Slight elbow bend, big stretch, bring the dumbbells together over the chest. Log both dumbbells added." },
-  { id: "squat", n: "Barbell Back Squat", bar: 20, tip: "Log plates only (+20 kg bar). Brace, sit down between the hips, depth you control. Stop if the back hurts." },
-  { id: "rdl", n: "Romanian Deadlift", bar: 20, tip: "Log plates only (+20 kg bar). Soft knees, push the hips back, bar close to the legs, flat back. Stop at mid-shin. Stop if the back hurts." },
+  { id: "squat", n: "Barbell Back Squat", bar: 20, tip: "Log plates only (+20 kg bar). Brace, sit down between the hips, depth you control." },
+  { id: "rdl", n: "Romanian Deadlift", bar: 20, tip: "Log plates only (+20 kg bar). Soft knees, push the hips back, bar close to the legs, flat back. Stop at mid-shin." },
   { id: "hip_thrust", n: "Barbell Hip Thrust", bar: 20, tip: "Log plates only (+20 kg bar). Upper back on a bench, chin tucked, drive through the heels, squeeze at the top." },
   { id: "bulgarian_split_squat", n: "Bulgarian Split Squat", db: true, tip: "Rear foot on a bench. Upright torso for quads, lean forward for glutes. Log both dumbbells added; do both legs per set." },
   { id: "bb_row", n: "Barbell Row", bar: 20, tip: "Log plates only (+20 kg bar). Hinge to ~45°, flat back, pull to the lower ribs." },

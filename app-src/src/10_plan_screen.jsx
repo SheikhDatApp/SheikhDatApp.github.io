@@ -80,7 +80,7 @@ function PlanScreen() {
     ["🎯", "Effort", "1–2 reps left", "Compounds stop 1–2 reps before failure, isolation 0–1. Clean reps only."],
     ["⏱", "Rest", "2–3 min / 60–90 s", "Compounds 2–3 min, isolation 60–90 s. The timer starts when you tick a set."],
     ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."],
-    ["½", "Deload", "week " + (ph.deload.length ? ph.deload.join(" + ") : "—"), "Half the sets, same weights. Take one early if 2 of: lifts ↓ · pain · under 6 h sleep most nights."],
+    ["½", "Deload", "week " + (ph.deload.length ? ph.deload.join(" + ") : "—"), "Half the sets, same weights. Take one early if lifts ↓ AND under 6 h sleep most nights."],
     ["🍕", "Cheat meal", cheat ? DAY_SHORT[S.refeedDow] + " · ≤ 2,500" : "none this phase", "Light, high-protein breakfast and lunch (~850 kcal), then one free meal of 1,000–1,300. Check menu calories; skip soda and dessert. Next day straight back to plan."]];
   const days2 = n => Math.max(0, diffDays(today, n));
 

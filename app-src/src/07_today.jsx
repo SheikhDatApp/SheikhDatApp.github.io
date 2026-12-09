@@ -406,7 +406,7 @@ function ExHistory({ entries, color }) {
 }
 
 
-// Early-deload check: 2 of 3 warning signs in the last 7 days → suggest deloading next week
+// Early-deload check: both warning signs (lifts ↓ and short sleep) in the last 7 days → suggest deloading next week
 function deloadSignals(A) {
   const { D, today } = A; const from = addDays(today, -6); const signs = [];
   let down = 0;
@@ -417,8 +417,6 @@ function deloadSignals(A) {
     if (t.w < pt.w || (t.w === pt.w && (t.r || 0) <= (pt.r || 0) - 2)) down++;
   }));
   if (down >= 2) signs.push(down + " lifts went ↓");
-  const notes = daysIn(D, from, today).flatMap(d => [D.days[d].note || "", ...Object.values(D.days[d].exNotes || {})]).join(" ");
-  if (/\b(pain|painful|ache|aching|hurt|hurts|injur)/i.test(notes)) signs.push("pain mentioned in your notes");
   const sl = daysIn(D, from, today).map(d => D.days[d].sleep).filter(v => v != null);
   const shortN = sl.filter(v => v < 6).length; if (sl.length >= 4 && shortN >= 4) signs.push("under 6 h sleep on " + shortN + " nights");
   return signs;

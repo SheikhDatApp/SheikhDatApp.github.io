@@ -192,12 +192,6 @@ const PHASES = {
     blurb: "Lean gain at +0.25–0.35 kg/week (Iraki 2019: 0.25–0.5% of body weight). About +275 kcal over maintenance. Starts only once your waist is ≤ 88 cm."
   }
 };
-const T = {
-  squat: "FORM: First squat since August — start at 40–45 kg and own the form before adding weight. Start light. Feet shoulder-width, toes out 15–30°. Brace core, push knees out over toes, hit parallel or below, drive through mid-foot. RED FLAGS: heels rising, knees caving, butt wink.",
-  rdl: "FORM: Soft knee bend, push hips BACK not down, bar drags close to legs, flat back. Lower to a strong hamstring stretch. Feeling it in the lower back = rounding, go lighter.",
-  bulg: "FORM: Bodyweight until solid. Rear foot on bench, front foot far enough forward that the knee stays behind the toes. Torso upright, lower straight down, don't let the front knee cave. Hold something for balance for 2 weeks.",
-  thrust: "Best direct glute builder. Upper back on bench, chin tucked, drive hips up, squeeze glutes hard at the top, full lockout. Swap: cable pull-through if setup is awkward."
-};
 const DAYS = {
   UA: {
     name: "Upper A",
@@ -222,7 +216,7 @@ const DAYS = {
       s: 4,
       r: "8–10",
       rest: "2–3 min",
-      tip: "Use a weight that lets you get a full stretch overhead and pull to the upper chest — 50–55 for now. Full stretch at the bottom, drive elbows to hips."
+      tip: "Use a weight that lets you get a full stretch overhead and pull to the upper chest Full stretch at the bottom, drive elbows to hips."
     }, {
       id: "db_shoulder_press",
       wu: 1,
@@ -231,7 +225,7 @@ const DAYS = {
       s: 3,
       r: "8–10",
       rest: "75s",
-      tip: "24 for now (2 × 12) — own 3 × 10 before going up. Do it fresh. Don't flare elbows too wide."
+      tip: "Own 3 × 10 before going up. Do it fresh. Don't flare elbows too wide."
     }, {
       id: "cable_row_close",
       n: "Cable Row (close grip, V-handle)",
@@ -253,7 +247,7 @@ const DAYS = {
       s: 3,
       r: "10–12",
       rest: "60s",
-      tip: "20–22.5 for now; no splitting sets. Elbows pinned to your sides, no swinging. Lower slowly, squeeze at the top."
+      tip: "No splitting sets. Elbows pinned to your sides, no swinging. Lower slowly, squeeze at the top."
     }, {
       id: "rope_pushdown",
       n: "Tricep Rope Pushdown",
@@ -287,7 +281,7 @@ const DAYS = {
       r: "8–10",
       rest: "2–3 min",
       start: "light — find a weight for 10 clean reps",
-      tip: "Back and hips flat on the pad the whole rep. Feet shoulder-width, mid-platform. Lower under control until thighs are at least parallel, drive through the whole foot. Replaces the barbell squat because of your lower-back pain — stop if the back hurts."
+      tip: "Back and hips flat on the pad the whole rep. Feet shoulder-width, mid-platform. Lower under control until thighs are at least parallel, drive through the whole foot."
     }, {
       id: "leg_press",
       n: "Leg Press",
@@ -350,7 +344,7 @@ const DAYS = {
       s: 3,
       r: "10–12",
       rest: "90s",
-      tip: "50 for now and focus on feel. Neutral (inner) handles. Chest pinned to the pad all set. Start by squeezing the shoulder blades back, then drive the elbows past your ribs; 1 sec squeeze, slow 3-sec return to a full stretch. Log plates on both sides added."
+      tip: "Focus on feel. Neutral (inner) handles. Chest pinned to the pad all set. Start by squeezing the shoulder blades back, then drive the elbows past your ribs; 1 sec squeeze, slow 3-sec return to a full stretch. Log plates on both sides added."
     }, {
       id: "lateral_raise",
       n: "Cable Lateral Raise",
@@ -427,7 +421,7 @@ const DAYS = {
       r: "12–15",
       rest: "60s",
       bw: true,
-      tip: "Pad just below your hip bones. Hinge at the hips, chin tucked, squeeze the glutes to come up to a straight line — no arching past it. Bodyweight first; hold a plate only when 3 × 15 is easy. Stop if your lower back hurts."
+      tip: "Pad just below your hip bones. Hinge at the hips, chin tucked, squeeze the glutes to come up to a straight line — no arching past it. Bodyweight first; hold a plate only when 3 × 15 is easy."
     }, {
       id: "cable_crunch",
       n: "Cable Crunch",
@@ -620,7 +614,7 @@ const ALT_EX = [{
 }, {
   id: "smith_squat",
   n: "Smith Machine Squat",
-  tip: "Feet slightly in front of the bar, back flat. Go to parallel if comfortable. Stop if your lower back hurts."
+  tip: "Feet slightly in front of the bar, back flat. Go to parallel if comfortable."
 }, {
   id: "db_lateral_raise",
   n: "DB Lateral Raise",
@@ -768,12 +762,12 @@ const ALT_EX = [{
   id: "squat",
   n: "Barbell Back Squat",
   bar: 20,
-  tip: "Log plates only (+20 kg bar). Brace, sit down between the hips, depth you control. Stop if the back hurts."
+  tip: "Log plates only (+20 kg bar). Brace, sit down between the hips, depth you control."
 }, {
   id: "rdl",
   n: "Romanian Deadlift",
   bar: 20,
-  tip: "Log plates only (+20 kg bar). Soft knees, push the hips back, bar close to the legs, flat back. Stop at mid-shin. Stop if the back hurts."
+  tip: "Log plates only (+20 kg bar). Soft knees, push the hips back, bar close to the legs, flat back. Stop at mid-shin."
 }, {
   id: "hip_thrust",
   n: "Barbell Hip Thrust",
@@ -4077,8 +4071,6 @@ function deloadSignals(A) {
     if (t.w < pt.w || t.w === pt.w && (t.r || 0) <= (pt.r || 0) - 2) down++;
   }));
   if (down >= 2) signs.push(down + " lifts went ↓");
-  const notes = daysIn(D, from, today).flatMap(d => [D.days[d].note || "", ...Object.values(D.days[d].exNotes || {})]).join(" ");
-  if (/\b(pain|painful|ache|aching|hurt|hurts|injur)/i.test(notes)) signs.push("pain mentioned in your notes");
   const sl = daysIn(D, from, today).map(d => D.days[d].sleep).filter(v => v != null);
   const shortN = sl.filter(v => v < 6).length;
   if (sl.length >= 4 && shortN >= 4) signs.push("under 6 h sleep on " + shortN + " nights");
@@ -4231,7 +4223,7 @@ function coachVerdict(A) {
     if (rate <= -0.15) return {
       c: "var(--lo)",
       t: `Slightly slow: ${r} kg/wk`,
-      b: "Fix order: (1) confirm you're logging everything incl. oils and drinks, (2) add 10–15 min to each park walk, (3) only then drop to 1,750 kcal on Sat–Thu."
+      b: "Fix order: (1) add 10–15 min to each park walk, (2) only then drop to 1,750 kcal on Sat–Thu."
     };
     return {
       c: "var(--bad)",
@@ -5200,7 +5192,7 @@ function PlanScreen() {
   const carbD = mealRows.every(m => m.C != null) && meals[0][3] != null ? mealRows.reduce((t, m) => t + m.C, 0) : carb;
   const pctP = Math.round(prot * 4.1 / k * 100),
     pctC = Math.round(carbD * 4.1 / k * 100);
-  const rules = [["↑", "Progress", "double progression", "Top of the range on every set → up a step. 2+ sets below → down. Last set Easy → bigger jump · Grinder → hold."], ["🎯", "Effort", "1–2 reps left", "Compounds stop 1–2 reps before failure, isolation 0–1. Clean reps only."], ["⏱", "Rest", "2–3 min / 60–90 s", "Compounds 2–3 min, isolation 60–90 s. The timer starts when you tick a set."], ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."], ["½", "Deload", "week " + (ph.deload.length ? ph.deload.join(" + ") : "—"), "Half the sets, same weights. Take one early if 2 of: lifts ↓ · pain · under 6 h sleep most nights."], ["🍕", "Cheat meal", cheat ? DAY_SHORT[S.refeedDow] + " · ≤ 2,500" : "none this phase", "Light, high-protein breakfast and lunch (~850 kcal), then one free meal of 1,000–1,300. Check menu calories; skip soda and dessert. Next day straight back to plan."]];
+  const rules = [["↑", "Progress", "double progression", "Top of the range on every set → up a step. 2+ sets below → down. Last set Easy → bigger jump · Grinder → hold."], ["🎯", "Effort", "1–2 reps left", "Compounds stop 1–2 reps before failure, isolation 0–1. Clean reps only."], ["⏱", "Rest", "2–3 min / 60–90 s", "Compounds 2–3 min, isolation 60–90 s. The timer starts when you tick a set."], ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."], ["½", "Deload", "week " + (ph.deload.length ? ph.deload.join(" + ") : "—"), "Half the sets, same weights. Take one early if lifts ↓ AND under 6 h sleep most nights."], ["🍕", "Cheat meal", cheat ? DAY_SHORT[S.refeedDow] + " · ≤ 2,500" : "none this phase", "Light, high-protein breakfast and lunch (~850 kcal), then one free meal of 1,000–1,300. Check menu calories; skip soda and dessert. Next day straight back to plan."]];
   const days2 = n => Math.max(0, diffDays(today, n));
   return React.createElement(React.Fragment, null, React.createElement("div", {
     className: "seg"
