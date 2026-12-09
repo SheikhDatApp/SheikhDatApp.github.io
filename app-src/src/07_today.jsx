@@ -22,7 +22,9 @@ function TodayScreen() {
 
   const ld = editing ? date : today; // the day being logged
   const dl = dayOf(D, ld);
-  const waistToday = (measurementList(D).find(m => m.date === ld) || {}).waist;
+  const mToday = measurementList(D).find(m => m.date === ld) || {};
+  const waistToday = mToday.waist;
+  const monthly = dowOf(ld) === 6 && phaseWeek >= 1 && (phaseWeek - 1) % 4 === 0; // every 4th Saturday
   const todayW = dl.weight;
   const targetKcal = A.kcalFor(ld);
   const walks = (dl.walks || []).map((w, i) => ({ ...w, i, date: ld }));
@@ -39,6 +41,7 @@ function TodayScreen() {
     { k: "s", label: "Steps", done: (num(dl.steps) || 0) >= ph.stepsMin, sub: `${num(dl.steps) || 0} · min ${ph.stepsMin / 1000}k, target ${ph.steps / 1000}k` },
     { k: "k", label: "Calories on target", done: !!num(dl.kcal) && Math.abs(num(dl.kcal) - targetKcal) <= 150, sub: `${num(dl.kcal) || "—"}/${targetKcal}` },
     { k: "p", label: "Protein", done: (num(dl.protein) || 0) >= ph.protein - 10, sub: `${num(dl.protein) || 0}/${ph.protein} g` },
+    ...(monthly ? [{ k: "mo", label: "Monthly check", done: !!(mToday.photos && mToday.rarm != null && mToday.rthigh != null) }] : []),
     ...(dowOf(ld) === 6 ? [{ k: "m", label: "Waist measurement (Saturday)", done: waistToday != null, sub: phaseWeek && (phaseWeek - 1) % 4 === 0 ? "Photo week too: front, side, back" : "Navel level, relaxed, end of exhale" }] : []),
   ];
   const doneCount = todos.filter(t => t.done).length;
@@ -141,9 +144,16 @@ function TodayScreen() {
           <Tile label="Calories" ok={t("k").done} sub={`/ ${targetKcal.toLocaleString()}`}><Num bare value={dl.kcal} onChange={v => A.setDaily("kcal", v)} placeholder="—" dec={false} /></Tile>
           <Tile label="Protein" ok={t("p").done} sub={`/ ${ph.protein} g`}><Num bare value={dl.protein} onChange={v => A.setDaily("protein", v)} placeholder="—" dec={false} /></Tile>
           {dowOf(ld) === 6
-            ? <Tile label="Waist" ok={t("m").done} sub={phaseWeek && (phaseWeek - 1) % 4 === 0 ? "+ photos" : "Saturday"}><Num bare value={waistToday} onChange={v => A.setWaistOn(ld, v)} placeholder="— cm" /></Tile>
+            ? <Tile label="Waist" ok={t("m").done} sub="Saturday"><Num bare value={waistToday} onChange={v => A.setWaistOn(ld, v)} placeholder="— cm" /></Tile>
             : <div className="tile" style={{ display: "flex", alignItems: "center", justifyContent: "center", color: dl.note ? "var(--acc)" : "var(--dim)", fontSize: 13, cursor: "pointer" }} onClick={() => setShowNote(!showNote)}>{dl.note ? "✎ comment" : "＋ comment"}</div>}
         </div>
+        {monthly && <div className="tile monthly">
+          <div className="tt">📸 Monthly check <span className="dim">every 4 weeks</span></div>
+          <label className="mchk"><input type="checkbox" checked={!!mToday.photos} onChange={e => A.setMonthly(ld, { photos: e.target.checked || undefined })} /><span>Photos · front, side, back</span></label>
+          <div className="mrow2"><span>💪 Arm</span><Num value={mToday.rarm} onChange={v => A.setMonthly(ld, { rarm: v, larm: v })} placeholder="cm" small /></div>
+          <div className="mrow2"><span>🦵 Thigh</span><Num value={mToday.rthigh} onChange={v => A.setMonthly(ld, { rthigh: v, lthigh: v })} placeholder="cm" small /></div>
+          <div className="dim" style={{ fontSize: 11, marginTop: 6 }}>Relaxed, widest point, same side each time. Waist down + arm steady = fat lost, muscle kept.</div>
+        </div>}
         {(showNote || dl.note || dowOf(ld) === 6) && <Comment value={dl.note} onChange={A.setNote} label="Comment on today" placeholder="Energy, sleep, the session…" startOpen={showNote} />}
         {lowIntake && <div className="note" style={{ color: "var(--bad)" }}>⚠ Below the daily floor (1,600 kcal · 160 g protein) — add a shake or a protein meal.</div>}
         {highRefeed && <div className="note" style={{ color: "var(--lo)" }}>⚠ {dl.kcal} kcal — over the 2,500 refeed cap.</div>}

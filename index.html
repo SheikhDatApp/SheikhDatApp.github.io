@@ -1899,6 +1899,13 @@ function App() {
     return n;
   });
   const setWarm = (exId, n, si, patch) => apply(d => setWarmSet(d, logRef.current, exId, n, si, patch));
+  const setMonthly = (date, patch) => apply(d => {
+    const ex = measurementList(d).find(m => m.date === date);
+    return putMeasurement(d, ex ? ex.id : "m-" + date, ex ? patch : {
+      date,
+      ...patch
+    });
+  });
   const setEffort = (exId, v) => apply(d => editDay(d, logRef.current, x => {
     const m = {
       ...(x.effort || {})
@@ -1960,6 +1967,7 @@ function App() {
     });
   });
   const A = {
+    setMonthly,
     setWarm,
     setEffort,
     rest,
@@ -2396,6 +2404,9 @@ button.chip,a.chip{cursor:pointer}
 .lend{text-align:right;line-height:1.1}.lend span{display:block;font-size:9px;color:var(--dim)}.lend b{font-size:12px}
 .lax{position:relative;height:14px;margin:4px 56px 0 84px;font-size:9px;color:var(--dim)}.lax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .lrules{margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mu);line-height:1.5}.lrules div{display:flex;gap:6px}.lrules b{color:var(--tx)}
+.monthly .tt{margin-bottom:8px;display:flex;justify-content:space-between}
+.mchk{display:flex;align-items:center;gap:10px;font-size:13px;padding:6px 0;cursor:pointer}.mchk input{width:20px;height:20px;accent-color:var(--ok)}
+.mrow2{display:grid;grid-template-columns:1fr 90px;align-items:center;font-size:13px;padding:4px 0}
 .gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;
 const Card = ({
@@ -2832,7 +2843,9 @@ function TodayScreen() {
   }, (_, i) => addDays(sat, i));
   const ld = editing ? date : today;
   const dl = dayOf(D, ld);
-  const waistToday = (measurementList(D).find(m => m.date === ld) || {}).waist;
+  const mToday = measurementList(D).find(m => m.date === ld) || {};
+  const waistToday = mToday.waist;
+  const monthly = dowOf(ld) === 6 && phaseWeek >= 1 && (phaseWeek - 1) % 4 === 0;
   const todayW = dl.weight;
   const targetKcal = A.kcalFor(ld);
   const walks = (dl.walks || []).map((w, i) => ({
@@ -2880,7 +2893,11 @@ function TodayScreen() {
     label: "Protein",
     done: (num(dl.protein) || 0) >= ph.protein - 10,
     sub: `${num(dl.protein) || 0}/${ph.protein} g`
-  }, ...(dowOf(ld) === 6 ? [{
+  }, ...(monthly ? [{
+    k: "mo",
+    label: "Monthly check",
+    done: !!(mToday.photos && mToday.rarm != null && mToday.rthigh != null)
+  }] : []), ...(dowOf(ld) === 6 ? [{
     k: "m",
     label: "Waist measurement (Saturday)",
     done: waistToday != null,
@@ -3196,7 +3213,7 @@ function TodayScreen() {
   })), dowOf(ld) === 6 ? React.createElement(Tile, {
     label: "Waist",
     ok: t("m").done,
-    sub: phaseWeek && (phaseWeek - 1) % 4 === 0 ? "+ photos" : "Saturday"
+    sub: "Saturday"
   }, React.createElement(Num, {
     bare: true,
     value: waistToday,
@@ -3213,7 +3230,47 @@ function TodayScreen() {
       cursor: "pointer"
     },
     onClick: () => setShowNote(!showNote)
-  }, dl.note ? "✎ comment" : "＋ comment")), (showNote || dl.note || dowOf(ld) === 6) && React.createElement(Comment, {
+  }, dl.note ? "✎ comment" : "＋ comment")), monthly && React.createElement("div", {
+    className: "tile monthly"
+  }, React.createElement("div", {
+    className: "tt"
+  }, "📸 Monthly check ", React.createElement("span", {
+    className: "dim"
+  }, "every 4 weeks")), React.createElement("label", {
+    className: "mchk"
+  }, React.createElement("input", {
+    type: "checkbox",
+    checked: !!mToday.photos,
+    onChange: e => A.setMonthly(ld, {
+      photos: e.target.checked || undefined
+    })
+  }), React.createElement("span", null, "Photos · front, side, back")), React.createElement("div", {
+    className: "mrow2"
+  }, React.createElement("span", null, "💪 Arm"), React.createElement(Num, {
+    value: mToday.rarm,
+    onChange: v => A.setMonthly(ld, {
+      rarm: v,
+      larm: v
+    }),
+    placeholder: "cm",
+    small: true
+  })), React.createElement("div", {
+    className: "mrow2"
+  }, React.createElement("span", null, "🦵 Thigh"), React.createElement(Num, {
+    value: mToday.rthigh,
+    onChange: v => A.setMonthly(ld, {
+      rthigh: v,
+      lthigh: v
+    }),
+    placeholder: "cm",
+    small: true
+  })), React.createElement("div", {
+    className: "dim",
+    style: {
+      fontSize: 11,
+      marginTop: 6
+    }
+  }, "Relaxed, widest point, same side each time. Waist down + arm steady = fat lost, muscle kept.")), (showNote || dl.note || dowOf(ld) === 6) && React.createElement(Comment, {
     value: dl.note,
     onChange: A.setNote,
     label: "Comment on today",

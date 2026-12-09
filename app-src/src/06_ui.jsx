@@ -135,6 +135,9 @@ button.chip,a.chip{cursor:pointer}
 .lend{text-align:right;line-height:1.1}.lend span{display:block;font-size:9px;color:var(--dim)}.lend b{font-size:12px}
 .lax{position:relative;height:14px;margin:4px 56px 0 84px;font-size:9px;color:var(--dim)}.lax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .lrules{margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mu);line-height:1.5}.lrules div{display:flex;gap:6px}.lrules b{color:var(--tx)}
+.monthly .tt{margin-bottom:8px;display:flex;justify-content:space-between}
+.mchk{display:flex;align-items:center;gap:10px;font-size:13px;padding:6px 0;cursor:pointer}.mchk input{width:20px;height:20px;accent-color:var(--ok)}
+.mrow2{display:grid;grid-template-columns:1fr 90px;align-items:center;font-size:13px;padding:4px 0}
 .gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;
 
