@@ -17,121 +17,107 @@ function PlanScreen() {
     : [["🌅 Breakfast", 25, "#fb923c"], ["☀️ Lunch", 30, "#60a5fa"], ["🌙 Dinner", 30, "#a78bfa"], ["🍎 Snack / shake", 15, "#34d399"]];
 
   const [tab, setTab] = useState(0);
-  const [daySel, setDaySel] = useState(dowOf(today));
+  const [sub, setSub] = useState(0);
+  const [musSel, setMusSel] = useState(null);
+  const [ruleSel, setRuleSel] = useState(null);
+  const [mealSel, setMealSel] = useState(null);
   const pid = A.phaseId === "minicut" ? "cut" : A.phaseId;
-  const kDay = SCHEDULE[daySel], dd = DAYS[kDay];
-  const dayList = dd.kind === "lift" ? exFor(kDay, pid) : [];
   const at = d => clockAt(S.bedtime, d);
   const cp = A.cardioPlan;
-  const Rule = ({ i, t, d, c }) => <div style={{ display: "flex", gap: 12, padding: "10px 0", borderBottom: "1px solid var(--line)" }}><div className="ri" style={{ color: c }}>{i}</div><div><b style={{ fontSize: 13 }}>{t}</b><div className="mu" style={{ fontSize: 12, lineHeight: 1.5 }}>{d}</div></div></div>;
-  const phases = [["Cut", "#2dd4bf", TL.cutStart, TL.cutEnd, "cut", `1,850 kcal · 10k steps`], ["Ramadan · gentle cut", "#a3e635", TL.ramStart, TL.ramEnd, "ramadan", "2,000 kcal · iftar / after training / suhoor · week 1 deload"],
+  const cheat = ph.kcalFri !== k;
+  const phases = [["Cut", "#2dd4bf", TL.cutStart, TL.cutEnd, "cut", "1,850 kcal · 10k steps"], ["Ramadan · gentle cut", "#a3e635", TL.ramStart, TL.ramEnd, "ramadan", "2,000 kcal · week 1 deload"],
     ...(TL.miniEnd ? [["Mini-cut", "#22d3ee", TL.eid, TL.miniEnd, "minicut", "until a Saturday waist ≤ " + S.waistGoal + " cm"]] : []),
-    ["Maintain", "#60a5fa", TL.bridgeStart, TL.bridgeEnd, "bridge", "your measured maintenance"], ["Lean bulk", "#fb923c", TL.bulkStart, TL.bulkEnd, "bulk", "+275 kcal · +0.25–0.35 kg / week"]];
-  const wGap = Math.max(0, (S.waistBase || 100) - S.waistGoal), wDone = gate.waist != null ? Math.max(0, Math.min(100, (((S.waistBase || 100) - gate.waist) / (wGap || 1)) * 100)) : 0;
+    ["Maintain", "#60a5fa", TL.bridgeStart, TL.bridgeEnd, "bridge", "measured maintenance"], ["Lean bulk " + (gate.passed ? "🔓" : "🔒 waist ≤ " + S.waistGoal), "#fb923c", TL.bulkStart, TL.bulkEnd, "bulk", "+275 kcal · +0.25–0.35 kg / week"]];
+
+  // ---------- Roadmap chart ----------
+  const Roadmap = () => {
+    const x0 = TL.cutStart, x1 = TL.bulkEnd, span = diffDays(x0, x1) || 1;
+    const W = 340, H = 150, L = 24, R = 334, T = 10, B = 128;
+    const X = d => L + (diffDays(x0, d) / span) * (R - L);
+    const pts = A.dws.filter(p => p.date >= addDays(x0, -7));
+    const bulkGoal = S.goalWeight + S.bulkWeeks * 0.3;
+    const plan = [[x0, S.startWeight], [TL.eid, S.goalWeight], [TL.bulkStart, S.goalWeight], [x1, bulkGoal]];
+    const ys = [...pts.map(p => p.kg), ...plan.map(p => p[1])]; const lo = Math.floor(Math.min(...ys) - 1), hi = Math.ceil(Math.max(...ys) + 1);
+    const Y = v => B - ((v - lo) / (hi - lo)) * (B - T);
+    const ticks = [hi - 1, Math.round((hi + lo) / 2), lo + 1];
+    const wk0 = addDays(TL.cutStart, -((dowOf(TL.cutStart) + 1) % 7));
+    const marks = [...((S.deload && S.deload.cut) || PHASES.cut.deload).map(n => [addDays(wk0, (n - 1) * 7), "½"]), [TL.ramStart, "🌙"], [TL.eid, "🎉"], [TL.bulkStart, gate.passed ? "🔓" : "🔒"]];
+    const months = []; for (let d = x0.slice(0, 8) + "01"; d <= x1; d = addDays(d, 32).slice(0, 8) + "01") if (d >= x0) months.push(d);
+    const last = pts[pts.length - 1];
+    return (
+      <svg viewBox={`0 0 ${W} ${H + 22}`} style={{ width: "100%" }}>
+        {phases.map(([n, c, a, b]) => <rect key={n} x={X(a)} y={T} width={Math.max(1, X(b) - X(a))} height={B - T} fill={c} opacity={today >= a && today <= b ? 0.12 : 0.06} />)}
+        {ticks.map(t => <g key={t}><line x1={L} x2={R} y1={Y(t)} y2={Y(t)} stroke="#222837" /><text x="0" y={Y(t) + 3} fontSize="9" fill="#5a6272">{t}</text></g>)}
+        <line x1={L} x2={X(TL.bulkStart)} y1={Y(S.goalWeight)} y2={Y(S.goalWeight)} stroke="#34d399" strokeDasharray="3 3" opacity=".6" />
+        <text x={L + 2} y={Y(S.goalWeight) - 4} fontSize="9" fill="#34d399">goal {S.goalWeight}</text>
+        <polyline points={plan.map(([d, v]) => X(d) + "," + Y(v)).join(" ")} fill="none" stroke="#5a6272" strokeWidth="1.5" strokeDasharray="5 4" />
+        {pts.length > 1 && <polyline points={pts.map(p => X(p.date) + "," + Y(p.kg)).join(" ")} fill="none" stroke={ph.color} strokeWidth="2.2" strokeLinejoin="round" />}
+        {last && <circle cx={X(last.date)} cy={Y(last.kg)} r="4.5" fill={ph.color} stroke="#0a0c10" strokeWidth="2" />}
+        <line x1={X(today)} x2={X(today)} y1={T} y2={B} stroke="#eef0f4" opacity=".45" />
+        {last && <text x={Math.min(X(today) + 4, R - 48)} y={T + 10} fontSize="9" fontWeight="700" fill="#eef0f4">NOW {fmtKg(last.kg)}</text>}
+        {marks.map(([d, m], i) => <text key={i} x={X(d)} y={B + 14} fontSize="10" textAnchor="middle">{m}</text>)}
+        {months.map(d => <text key={d} x={X(d)} y={H + 18} fontSize="8" fill="#5a6272" textAnchor="middle">{fmtD(d).split(" ")[1]}</text>)}
+      </svg>
+    );
+  };
+
+  // ---------- sets per muscle from the plan ----------
+  const muscles = (() => {
+    const tot = {}, by = {};
+    ["UA", "LA", "UB", "LB"].forEach(dk => exFor(dk, pid).forEach(e => Object.entries(MUSCLE_MAP[e.id] || {}).forEach(([m, fct]) => {
+      tot[m] = (tot[m] || 0) + e.s * fct; (by[m] = by[m] || []).push(e.n.replace(/ \(.*\)$/, "") + " " + e.s + (fct < 1 ? " (partly)" : ""));
+    })));
+    return MUSCLE_ORDER.filter(m => tot[m]).map(m => [m, Math.round(tot[m]), by[m]]);
+  })();
+
+  // ---------- 24 h day clock ----------
+  const bedH = (() => { const [h, m] = (S.bedtime || "06:00").split(":").map(Number); return h + m / 60; })();
+  const hh = d => ((bedH + d) % 24 + 24) % 24;
+  const clock = ram
+    ? { gym: [19.5, 21], walk: [21, 21.5], meals: [[18, "🌇"], [21.7, "🏋️"], [hh(-1.5), "🌙"]] }
+    : { gym: [hh(-5), hh(-3.5)], walk: [hh(-3.5), hh(-3)], meals: [[hh(8.5), "🌅"], [hh(12), "☀️"], [hh(-7.5), "🌙"], [hh(-2.8), "🥤"]] };
+  const DayClock = () => {
+    const cx = 80, cy = 80; const pt = (h, r) => { const a = (h / 24) * 2 * Math.PI - Math.PI / 2; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+    const arc = (h1, h2, r, col, w) => { const [x1, y1] = pt(h1, r), [x2, y2] = pt(h2, r); const large = ((h2 - h1 + 24) % 24) > 12 ? 1 : 0; return <path d={`M${x1} ${y1} A${r} ${r} 0 ${large} 1 ${x2} ${y2}`} stroke={col} strokeWidth={w} fill="none" strokeLinecap="round" />; };
+    return (
+      <svg viewBox="0 0 160 160" style={{ width: 150, flexShrink: 0 }}>
+        <circle cx="80" cy="80" r="62" fill="none" stroke="#1a1e27" strokeWidth="14" />
+        {arc(hh(0), hh(8), 62, "#818cf8", 14)}{arc(clock.gym[0], clock.gym[1], 62, "#a78bfa", 14)}{arc(clock.walk[0], clock.walk[1], 62, "#34d399", 14)}
+        {arc(hh(-6), hh(0), 47, "#fb7185", 3)}
+        {clock.meals.map(([h, e]) => { const [x, y] = pt(h, 62); return <g key={e}><circle cx={x} cy={y} r="9" fill="#13161d" stroke="#fbbf24" strokeWidth="1.5" /><text x={x} y={y + 4} fontSize="9" textAnchor="middle">{e}</text></g>; })}
+        {[[0, "12a"], [6, "6a"], [12, "12p"], [18, "6p"]].map(([h, l]) => { const [x, y] = pt(h, 33); return <text key={l} x={x} y={y + 3} fontSize="8" fill="#5a6272" textAnchor="middle">{l}</text>; })}
+        <text x="80" y="79" fontSize="16" fontWeight="700" fill="#eef0f4" textAnchor="middle">{k.toLocaleString()}</text>
+        <text x="80" y="91" fontSize="8" fill="#8b93a3" textAnchor="middle">kcal · {prot} g P</text>
+      </svg>
+    );
+  };
+  const fmtH = h => { const H = Math.floor(h) % 24, M = Math.round((h % 1) * 60); return clockAt(String(H).padStart(2, "0") + ":" + String(M).padStart(2, "0"), 0); };
+  const mealRows = meals.map(([n, p, c, mp, mc, mf, ex]) => mp != null ? { n, kcal: p, P: mp, C: mc, F: mf, ex } : { n, kcal: Math.round(k * p / 100), P: Math.round(prot * p / 100), C: Math.round(carb * p / 100), F: Math.round(fat * p / 100), ex: "" });
+  const carbD = mealRows.every(m => m.C != null) && meals[0][3] != null ? mealRows.reduce((t, m) => t + m.C, 0) : carb; // match the meal table when meals have grams
+  const pctP = Math.round(prot * 4.1 / k * 100), pctC = Math.round(carbD * 4.1 / k * 100);
+  const rules = [["↑", "Progress", "double progression", "Top of the range on every set → up a step. 2+ sets below → down. Last set Easy → bigger jump · Grinder → hold."],
+    ["🎯", "Effort", "1–2 reps left", "Compounds stop 1–2 reps before failure, isolation 0–1. Clean reps only."],
+    ["⏱", "Rest", "2–3 min / 60–90 s", "Compounds 2–3 min, isolation 60–90 s. The timer starts when you tick a set."],
+    ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."],
+    ["½", "Deload", "week " + (ph.deload.length ? ph.deload.join(" + ") : "—"), "Half the sets, same weights. Take one early if 2 of: lifts ↓ · pain · under 6 h sleep most nights."],
+    ["🍕", "Cheat meal", cheat ? DAY_SHORT[S.refeedDow] + " · ≤ 2,500" : "none this phase", "Light, high-protein breakfast and lunch (~850 kcal), then one free meal of 1,000–1,300. Check menu calories; skip soda and dessert. Next day straight back to plan."]];
+  const days2 = n => Math.max(0, diffDays(today, n));
 
   return (
     <>
-      {(() => { const segs = [["Cut", TL.cutStart, TL.cutEnd, "#2dd4bf"], ["Ramadan", TL.ramStart, TL.ramEnd, "#a3e635"], ...(TL.miniEnd ? [["Mini-cut", TL.eid, TL.miniEnd, "#22d3ee"]] : []), ["Maintain", TL.bridgeStart, TL.bridgeEnd, "#60a5fa"], ["Bulk", TL.bulkStart, TL.bulkEnd, "#fb923c"]];
-        const tot = diffDays(TL.cutStart, TL.bulkEnd) + 1; const pos = Math.max(0, Math.min(100, (diffDays(TL.cutStart, today) / tot) * 100));
-        return <div className="tile" style={{ padding: 16 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span className="h" style={{ fontSize: 22, color: ph.color }}>{ph.name}</span><span className="dim" style={{ fontSize: 11 }}>{A.phaseWeek >= 1 ? `week ${A.phaseWeek} of ${ph.weeks}` : ""}</span></div>
-          <div style={{ position: "relative", display: "flex", gap: 3, marginTop: 12, height: 8 }}>
-            {segs.map(([n, a, b, c]) => <div key={n} style={{ flex: diffDays(a, b) + 1, background: c, opacity: today >= a && today <= b ? 1 : .35, borderRadius: 4 }} />)}
-            <div style={{ position: "absolute", left: pos + "%", top: -4, width: 2, height: 16, background: "var(--tx)", borderRadius: 1 }} />
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", marginTop: 10 }}>{segs.map(([n, a, b, c]) => <span key={n} className="dim" style={{ fontSize: 11, whiteSpace: "nowrap" }}><span style={{ color: c }}>●</span> {n} {fmtD(a)}{n === "Bulk" ? "" : "–" + fmtD(b)}</span>)}</div>
-          <div style={{ fontSize: 12, marginTop: 10, color: gate.passed ? "var(--ok)" : "var(--mu)" }}>{gate.passed ? `✓ Waist goal reached — bulk from ${fmtD(TL.bulkStart)}` : `Bulk from ${fmtD(TL.bulkStart)} only once waist ≤ ${gate.goal} cm (now ${gate.waist ?? "—"})`}</div>
-        </div>; })()}
-
-      <div className="seg">{["Train", "Eat", "Recover", "Phases"].map((t, i) => <button key={t} className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}</div>
+      <div className="seg">{["Roadmap", "Training", "Day", "Rules"].map((t, i) => <button key={t} className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}</div>
 
       {tab === 0 && <>
-        <div className="dstrip">
-          {WEEK_ORDER.map(dw => { const d2 = DAYS[SCHEDULE[dw]]; return <button key={dw} className={"dbt pday" + (dw === daySel ? " on" : "")} style={{ "--c": d2.color }} onClick={() => setDaySel(dw)}><span className="n">{DAY_SHORT[dw]}</span><span style={{ fontSize: 10, fontWeight: 700, color: d2.color }}>{d2.short}</span></button>; })}
-        </div>
-        <div className="tile">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 4 }}><span className="h" style={{ fontSize: 20, color: dd.color }}>{dd.name}</span><span className="dim" style={{ fontSize: 11 }}>{dayList.length ? dayList.length + " exercises" : ""}</span></div>
-          {dayList.length ? dayList.map(e => <div key={e.id} className="exrow"><span>{e.n}</span><span className="mu">{A.isDeload ? Math.ceil(e.s / 2) : e.s}×{e.r}</span></div>)
-            : <div className="mu" style={{ fontSize: 13, padding: "6px 0" }}>{kDay === "REFEED" ? "Rest · steps only" : "Park walk " + cp.park + " min · 5–5.5 km/h"}</div>}
-        </div>
-        <Lbl>RULES</Lbl>
-        <div className="tile" style={{ padding: "4px 16px" }}>
-          <Rule i="↑" t="Progression" d="Top of the range on every set → up a step. 2+ sets below → down. Last set Easy → bigger jump · Grinder → hold." />
-          <Rule i="🎯" t="Effort" d="Compounds 1–2 reps left · isolation 0–1 · clean reps only" />
-          <Rule i="🔥" t="Warm up" d="5 min easy treadmill, then the 🔥 sets on the first exercise for each muscle · 45 s between, 90 s before set 1" />
-          <Rule i="⏱" t="Rest" d="Compounds 2–3 min · isolation 60–90 s" />
-          <Rule i="½" c="var(--lo)" t={"Deload · week " + (ph.deload.length ? ph.deload.join(" + ") : "—")} d="Half the sets, same weights. Early if 2 of: lifts ↓ · joints ache · under 6 h sleep" />
-        </div>
-        <Lbl right={"~" + Math.round(cp.park * 2 + cp.lift * 4) + " min / week"}>WALKING</Lbl>
-        <div className="g2">
-          <Tile label="Park ×2" value={cp.park} unit="min" sub="5–5.5 km/h · HR ≤ 135" />
-          <Tile label="After lifts ×4" value={cp.lift} unit="min" sub="5.5–6 km/h · 2–3%" />
-        </div>
-      <Sec id="cardioplan" title="Walking details" right={f ? "main fat-loss tool" : "light"} color="var(--wk)">
-        <div className="mu" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 8 }}>Walking is easy to recover from, so it adds fat loss without stealing from your lifting. ACSM: more than 250 min/week of moderate activity is what produces meaningful weight loss — this plan hits ~260 from week 3. Friday is rest (steps only). Park walks are flat, so earn the effort with pace; the treadmill after lifting gets the incline.</div>
-        {f ? (
-          <table className="t"><thead><tr><th>WEEKS</th><th>PARK ×2</th><th>POST-LIFT ×4</th><th>TOTAL</th></tr></thead><tbody>
-            {[["1–2", 50, 20], ["3–14", 70, 30], ["Ramadan", 40, 15]].map(([w, p, l]) => <tr key={w}><td><b>{w}</b></td><td>{p} min</td><td>{l} min</td><td>{Math.round((p * 2 + l * 4) / 6) / 10} h</td></tr>)}
-          </tbody></table>
-        ) : <div className="mu" style={{ fontSize: 13 }}>3 × 30 min easy walks. Steps 8k.</div>}
-        {[["Park walk", "Mon and Wed, 5–5.5 km/h, brisk but conversational.", "105–135 bpm"],
-          ["Post-lift treadmill", "5.5–6 km/h at 2–3% incline (6 km/h at 3% gave you HR 134). Keep HR ≤ 140; only raise the incline (up to 4%) once HR stays under 140. Never before lifting. Short on time? Do it outside later the same day instead.", "105–140 bpm"],
-          ["Progress it", "Add pace or incline first, then minutes. Never add all three in the same week.", ""]].map(([a, b, c]) => (
-          <div className="row" key={a} style={{ alignItems: "flex-start" }}><b style={{ minWidth: 104, color: "var(--wk)" }}>{a}</b><div><div className="mu" style={{ fontSize: 12, lineHeight: 1.6 }}>{b}</div>{c && <div style={{ fontSize: 11, color: "var(--bad)", marginTop: 2 }}>❤️ {c}</div>}</div></div>
-        ))}
-        <div className="dim" style={{ fontSize: 11, lineHeight: 1.7, marginTop: 10 }}>Heart rate zones (age 27, max ≈ 191): easy zone 105–130, comfortable ceiling for incline walking ≈ 140. No strap? Talk test: full sentences. Estimated burn: flat 5.5 km/h ≈ 245 kcal/hour net, 5.5 km/h at 2.5% ≈ 350, at 4% ≈ 400 kcal/hour net at your weight. Your first treadmill walks hit 152–161 bpm — that's why the incline starts lower now.</div>
-      </Sec>
-      </>}
-
-      {tab === 1 && <>
-        <div className="g2">
-          <Tile label="Calories" value={k.toLocaleString()} sub={ph.kcalFri !== k ? "cheat-meal day " + ph.kcalFri.toLocaleString() : "every day"} />
-          <Tile label="Protein" value={ph.protein} unit="g" sub="floor 160 g" />
-        </div>
-        <div className="tile">
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}><b>Macros</b><span className="mu">P {prot} · C {carb} · F {fat}</span></div>
-          <div style={{ display: "flex", height: 10, borderRadius: 6, overflow: "hidden", margin: "10px 0 8px" }}><i style={{ flex: prot * 4, background: "#fb923c" }} /><i style={{ flex: carb * 4, background: "#60a5fa" }} /><i style={{ flex: fat * 9, background: "#34d399" }} /></div>
-          <div className="dim" style={{ fontSize: 11 }}>Yazio: Protein {Math.round(prot * 4.1 / k * 100)}% · Carbs {Math.round(carb * 4.1 / k * 100)}% · Fat {100 - Math.round(prot * 4.1 / k * 100) - Math.round(carb * 4.1 / k * 100)}% · never below 55 g fat</div>
-        </div>
-        <Lbl>MEALS</Lbl>
-        <div className="tile" style={{ padding: "4px 16px" }}>
-          {meals.map(([n, p, c, mp, mc, mf, ex]) => { const m = n.match(/^(\S+)\s+(.*)$/) || [n, "", n]; return (
-            <div key={n} className="mealrow"><div className="ri" style={{ fontSize: 18 }}>{m[1]}</div><div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 13 }}>{m[2]}</b>{ex && <div className="dim" style={{ fontSize: 11, marginTop: 2 }}>{ex}</div>}</div>
-              <div style={{ textAlign: "right", fontSize: 13, fontWeight: 700 }}>{mp != null ? p : Math.round(k * p / 100)}<div className="mu" style={{ fontSize: 11, fontWeight: 500 }}>P {mp != null ? mp : Math.round(prot * p / 100)}</div></div></div>); })}
-        </div>
-        {f && <div className="dim" style={{ fontSize: 11, lineHeight: 1.6, margin: "0 2px" }}>{ram ? "55–60 g protein each meal · 3 L+ water between iftar and suhoor." : "Most carbs sit around training. Rest days: same split, shake in the afternoon."}</div>}
-      <Sec id="refeed" title="🍕 Cheat meal" color="var(--rf)" right={`${ph.kcalFri.toLocaleString()} kcal`}>
-        {[["✅", "Eat normally all day — 2 solid meals + 1 free meal (800–1,000 kcal, dinner). Cap the day at ~2,500 kcal."], ["✅", "Still hit ~40 g protein in the free meal and 160 g+ for the day."], ["✅", `Default: ${DAY_NAMES[S.refeedDow]}. Move it for any week from the Today tab (🍕 Make this my refeed day) — your training days don't change. No extra cardio to 'earn' it.`], ["❌", "Don't turn it into a free-for-all day — one meal, not one day."], ["↩", "Saturday: straight back to plan."]].map(([i, t]) => <div key={t} style={{ display: "flex", gap: 10, marginBottom: 8 }}><span>{i}</span><span className="mu" style={{ fontSize: 13, lineHeight: 1.6 }}>{t}</span></div>)}
-      </Sec>
-      <Sec id="supps" title="💊 Supplements" right="5" color="#22d3ee">
-        {[["Dymatize ISO100 Hydrolyzed", "Post-workout in water; other days between meals.", "Bridges the gap to your protein target."],
-          ["Thorne Creatine Powder", "3–5 g daily, any time.", "Strongest evidence of any supplement (ISSN). May add 0.5–1 kg of water early — not fat."],
-          ["Thorne Vitamin D + K2", "With lunch or dinner, daily.", "Low vitamin D is common in the Gulf, more so sleeping through the mornings. Test before the bulk to set the dose."],
-          ["Pure Encapsulations Magnesium Glycinate", "30–60 min before bed.", "Optional. Weak evidence; keep it if it helps you sleep."],
-          ["Thorne ALCAR", "500 mg, 60–90 min before training.", "Optional. Weak evidence for fat loss — the first one to drop to save money."]].map(([n, w, d]) => (
-          <div key={n} style={{ background: "var(--card2)", borderRadius: 12, padding: "12px 14px", marginBottom: 8 }}>
-            <b style={{ color: "#22d3ee" }}>{n}</b><div className="mu" style={{ fontSize: 12, marginTop: 4, lineHeight: 1.6 }}>{d}</div><div style={{ fontSize: 11, marginTop: 6, color: "var(--tx)" }}>⏰ {w}</div>
+        <div className="tile" style={{ padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}><b style={{ fontSize: 15 }}>Roadmap</b><span className="dim" style={{ fontSize: 11 }}>{ph.name.toLowerCase()} · week {Math.max(1, A.phaseWeek)} of {ph.weeks}</span></div>
+          <Roadmap />
+          <div className="dim" style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 10 }}>{phases.map(([n, c, a, b, id]) => <span key={n}><span style={{ color: c }}>■</span> {({ cut: "Cut", ramadan: "Ramadan", minicut: "Mini-cut", bridge: "Maintain", bulk: "Bulk" })[id]}</span>)}<span>½ deload · 🌙 Ramadan · 🎉 Eid · {gate.passed ? "🔓" : "🔒"} bulk</span></div>
+          <div className="cdn">
+            <div><b>{latestKg ? Math.max(0, latestKg - S.goalWeight).toFixed(1) : "—"}</b><span>kg to go</span></div>
+            <div><b>{gate.waist != null ? Math.max(0, gate.waist - S.waistGoal) : "—"}</b><span>cm waist to go</span></div>
+            {today < TL.ramStart ? <div><b>{days2(TL.ramStart)}</b><span>days to Ramadan</span></div> : today < TL.eid ? <div><b>{days2(TL.eid)}</b><span>days to Eid</span></div> : <div><b>{days2(TL.bulkStart)}</b><span>days to bulk</span></div>}
           </div>
-        ))}
-      </Sec>
-      </>}
-
-      {tab === 2 && <>
-        <div className="g2">
-          <Tile label="Bed" value={at(0)} sub={"up " + at(8) + " · 8 h"} />
-          <Tile label="Train by" value={at(-3)} sub="60+ min before bed" />
-          <Tile label="Last caffeine" value={at(-6)} sub="6 h before bed" />
-          <Tile label="Steps" value={(ph.steps / 1000) + "k"} sub={"min " + ph.stepsMin / 1000 + "k"} />
         </div>
-        <div className="tile" style={{ padding: "4px 16px" }}>
-          <Rule i="🌑" t="Room" d="Dark (blackout / eye mask), cool, phone on Do Not Disturb" />
-          <Rule i="💧" t="Basics" d="3 L water · 2 fists of veg · 160 g+ protein & 1,600+ kcal every day" />
-          <Rule i="🩸" t="Blood test before the bulk" d="Vitamin D · ferritin · lipids · HbA1c" />
-        </div>
-        <div className="dim" style={{ fontSize: 11, margin: "0 2px" }}>Times follow your bedtime — change it with ⚙ (top right).</div>
-      </>}
-
-      {tab === 3 && <>
         <div className="tile" style={{ padding: "4px 16px" }}>
           {phases.map(([n, c, a, b, id, d]) => { const cur = A.phaseId === id; return (
             <div key={n} className="phrow" style={cur ? { background: c + "12", margin: "0 -16px", padding: "12px 16px" } : null}>
@@ -140,22 +126,84 @@ function PlanScreen() {
                 <div className="mu" style={{ fontSize: 12, marginTop: 2, lineHeight: 1.5 }}>{fmtD(a)}{id === "bulk" ? "" : " → " + fmtD(b)} · {d}</div></div>
             </div>); })}
         </div>
-        <div className="tile" style={{ borderColor: gate.passed ? "color-mix(in srgb,var(--ok) 40%,transparent)" : "color-mix(in srgb,#fb923c 35%,transparent)" }}>
-          <div className="tt">Bulk unlock</div>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 4 }}><span className="tv">{gate.waist ?? "—"}</span><span className="dim" style={{ fontSize: 12 }}>{gate.passed ? "cm · ✓ unlocked" : "cm now → needs ≤ " + gate.goal}</span></div>
-          <div style={{ height: 6, borderRadius: 4, background: "var(--card2)", margin: "10px 0 8px", overflow: "hidden" }}><i style={{ display: "block", height: "100%", width: (gate.passed ? 100 : wDone) + "%", background: gate.passed ? "var(--ok)" : "#fb923c" }} /></div>
-          <div className="dim" style={{ fontSize: 11 }}>{gate.passed ? "Bulk starts " + fmtDL(TL.bulkStart) + " after 2 weeks at maintenance." : "If the waist isn't there by Eid, a mini-cut continues week by week."}</div>
-        </div>
-      <Sec id="phasecard" title={"Phase details · " + ph.name.toLowerCase()} right={ph.weeks + " wk"}>
-        <div className="mu" style={{ fontSize: 13, margin: "6px 0 10px", lineHeight: 1.6 }}>{ph.blurb}</div>
-        {[["Started", fmtDL(P.start)], ["Length", ph.weeks + " weeks"], ["Start weight", fmtKg(P.startWeight) + " kg"], ["Goal weight", f ? fmtKg(S.goalWeight) + " kg by Eid (" + fmtD(TL.eid) + ")" : ph.id === "bridge" ? "hold " + fmtKg(P.startWeight) + " kg (±0.5)" : "~" + fmtKg(P.goalWeight) + " kg by " + fmtDL(TL.bulkEnd)],
-          ["Waist goal", f ? "≤ " + S.waistGoal + " cm — unlocks the bulk" : "rise ≤ 2 cm (" + P.waistGoal + " cm max)"],
-          ["Calories", `${k.toLocaleString()} · refeed ${ph.kcalFri.toLocaleString()} (${DAY_NAMES[S.refeedDow]} by default)`], ["Weekly average", Math.round((k * 6 + ph.kcalFri) / 7).toLocaleString() + " kcal"],
-          ["Protein", ph.protein + " g / day"], ["Steps", (ph.stepsMin / 1000) + "k minimum · " + (ph.steps / 1000) + "k target"], ["Walking", ram ? "40 min after iftar ×2 + 15 after lifts" : f ? "~260 min / week" : "light"], ["Water", "3–4 L"], ["Rate", ph.rate.ideal + " kg / week"]
-        ].map(([l, v]) => <div className="row" key={l}><span className="mu">{l}</span><b style={{ textAlign: "right" }}>{v}</b></div>)}
-      </Sec>
         <BulkPlan />
       </>}
+
+      {tab === 1 && <>
+        <div className="tile" style={{ padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontSize: 15 }}>Sets per muscle · weekly</b><span className="dim" style={{ fontSize: 11 }}>green zone 8–12</span></div>
+          <div className="dim" style={{ fontSize: 11, margin: "2px 0 6px" }}>Tap a muscle to see which exercises hit it.</div>
+          {muscles.map(([m, v], i) => { const c = v < 8 ? "var(--lo)" : v > 12 ? "var(--up)" : "var(--ok)"; return (
+            <div key={m} className={"mrow" + (musSel === i ? " on" : "")} onClick={() => setMusSel(musSel === i ? null : i)}>
+              <span>{m}</span><div className="tr"><div className="zone" /><div className="fill" style={{ width: Math.min(v, 16) / 16 * 100 + "%", background: c }} /></div><b style={{ color: c }}>{v}</b>
+            </div>); })}
+          {musSel != null && muscles[musSel] && <div className="sub mu">{muscles[musSel][0]}: {muscles[musSel][2].join(" · ")}</div>}
+        </div>
+        <div className="tile" style={{ padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontSize: 15 }}>Walking</b><span className="dim" style={{ fontSize: 11 }}>~{Math.round(cp.park * 2 + cp.lift * 4)} min / week</span></div>
+          <div className="cdn" style={{ gridTemplateColumns: "1fr 1fr" }}><div><b>{cp.park}</b><span>park ×2 · 5–5.5 km/h · HR ≤ 135</span></div><div><b>{cp.lift}</b><span>after lifts ×4 · 5.5–6 km/h · 2–3%</span></div></div>
+        </div>
+      </>}
+
+      {tab === 2 && <>
+        <div className="seg2">{["Schedule", "Macros", "Supplements"].map((t, i) => <button key={t} className={sub === i ? "on" : ""} onClick={() => setSub(i)}>{t}</button>)}</div>
+        {sub === 0 && <div className="tile" style={{ padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}><b style={{ fontSize: 15 }}>Your day</b><span className="dim" style={{ fontSize: 11 }}>from bedtime {at(0)}</span></div>
+          <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+            <DayClock />
+            <div className="cklist">
+              <div><i style={{ background: "#818cf8" }} /><b>Sleep</b><span>{at(0)} – {at(8)}</span></div>
+              <div><i style={{ background: "#a78bfa" }} /><b>Gym</b><span>{ram ? "1–2 h after iftar" : "start by " + at(-3)}</span></div>
+              <div><i style={{ background: "#34d399" }} /><b>Walk</b><span>after lifts</span></div>
+              <div><i style={{ background: "#fb7185" }} /><b>No caffeine</b><span>after {at(-6)}</span></div>
+              <div><i style={{ background: "#fbbf24" }} /><b>Meals</b><span>{meals.length} · tap below</span></div>
+            </div>
+          </div>
+          <div className="mealtiles" style={{ gridTemplateColumns: `repeat(${mealRows.length},1fr)` }}>
+            {mealRows.map((m, i) => <div key={m.n} className={mealSel === i ? "on" : ""} onClick={() => setMealSel(mealSel === i ? null : i)}><span>{m.n.split(" ")[0]}</span><b>{m.kcal}</b>P {m.P}{clock.meals[i] && <small>{fmtH(clock.meals[i][0])}</small>}</div>)}
+          </div>
+          {mealSel != null && mealRows[mealSel] && <div className="sub mu"><b style={{ color: "var(--tx)" }}>{mealRows[mealSel].n.replace(/^\S+\s/, "")}</b> · {mealRows[mealSel].ex || "your choice of protein + carbs"}</div>}
+        </div>}
+        {sub === 1 && <>
+          <div className="tile" style={{ padding: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}><b style={{ fontSize: 15 }}>Daily macros</b><span className="dim" style={{ fontSize: 11 }}>{k.toLocaleString()} kcal</span></div>
+            <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+              {(() => { const C = 2 * Math.PI * 46, tot = prot * 4 + carb * 4 + fat * 9, seg = [[prot * 4, "#fb923c"], [carbD * 4, "#60a5fa"], [fat * 9, "#34d399"]]; let off = 0;
+                return <svg viewBox="0 0 120 120" style={{ width: 116, flexShrink: 0 }}><circle cx="60" cy="60" r="46" fill="none" stroke="#1a1e27" strokeWidth="16" />
+                  {seg.map(([v, c]) => { const len = v / tot * C; const el = <circle key={c} cx="60" cy="60" r="46" fill="none" stroke={c} strokeWidth="16" strokeDasharray={`${len} ${C}`} strokeDashoffset={-off} transform="rotate(-90 60 60)" />; off += len; return el; })}
+                  <text x="60" y="58" textAnchor="middle" fontSize="16" fontWeight="700" fill="#eef0f4">{k.toLocaleString()}</text><text x="60" y="72" textAnchor="middle" fontSize="8" fill="#8b93a3">kcal / day</text></svg>; })()}
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 10, fontSize: 12 }}>
+                {[["Protein", prot, prot * 4, "#fb923c", "floor 160 g"], ["Carbs", carbD, carbD * 4, "#60a5fa", "most around training"], ["Fat", fat, fat * 9, "#34d399", "never below 55 g"]].map(([n, g, kc, c, tip]) =>
+                  <div key={n}><div style={{ display: "flex", justifyContent: "space-between" }}><b style={{ color: c }}>{n}</b><b>{g} g</b></div><div className="dim" style={{ fontSize: 11 }}>{kc} kcal · {Math.round(kc / k * 100)}% · {tip}</div></div>)}
+              </div>
+            </div>
+            <div className="dim" style={{ fontSize: 11, marginTop: 10 }}>Yazio: Protein {pctP}% · Carbs {pctC}% · Fat {100 - pctP - pctC}%</div>
+          </div>
+          <div className="tile" style={{ padding: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}><b style={{ fontSize: 15 }}>Per meal</b><span className="dim" style={{ fontSize: 11 }}>grams</span></div>
+            <table className="mtab"><thead><tr><td></td><td>kcal</td><td style={{ color: "#fb923c" }}>P</td><td style={{ color: "#60a5fa" }}>C</td><td style={{ color: "#34d399" }}>F</td></tr></thead>
+              <tbody>{mealRows.map(m => <tr key={m.n}><td>{m.n}</td><td>{m.kcal}</td><td>{m.P}</td><td>{m.C}</td><td>{m.F}</td></tr>)}
+                <tr className="tot"><td>Total</td><td>{mealRows.reduce((a, m) => a + m.kcal, 0).toLocaleString()}</td><td>{mealRows.reduce((a, m) => a + m.P, 0)}</td><td>{mealRows.reduce((a, m) => a + m.C, 0)}</td><td>{mealRows.reduce((a, m) => a + m.F, 0)}</td></tr></tbody></table>
+          </div>
+          {cheat && <div className="tile" style={{ padding: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontSize: 15 }}>🍕 Cheat meal · {DAY_NAMES[S.refeedDow]}</b><span className="dim" style={{ fontSize: 11 }}>~{ph.kcalFri.toLocaleString()} · cap 2,500</span></div>
+            <div className="mu" style={{ fontSize: 12, lineHeight: 1.6, marginTop: 6 }}>Light, high-protein breakfast and lunch (~850 kcal), then one meal of 1,000–1,300. Check menu calories; skip soda and dessert. Next day straight back to plan.</div>
+          </div>}
+        </>}
+        {sub === 2 && <div className="tile" style={{ padding: "4px 16px" }}>
+          {[["Whey · Dymatize ISO100", "After the gym, or between meals when food falls short of " + prot + " g.", "#fb923c"],
+            ["Creatine · Thorne · 3–5 g", "Every day, any time. May add 0.5–1 kg of water at first — not fat.", "#2dd4bf"],
+            ["Vitamin D + K2 · Thorne", "With a meal containing fat. Test your level before the bulk to set the dose.", "#fbbf24"],
+            ["Magnesium glycinate (optional)", "30–60 min before bed. Keep it if it helps you sleep.", "#818cf8"],
+            ["ALCAR (optional)", "500 mg before training. Weak evidence — the first to drop.", "#5a6272"]].map(([n, d, c]) =>
+            <div key={n} className="phrow"><span style={{ width: 10, height: 10, borderRadius: 5, background: c, marginTop: 4, flexShrink: 0 }} /><div><b style={{ fontSize: 13 }}>{n}</b><div className="mu" style={{ fontSize: 12, marginTop: 2, lineHeight: 1.5 }}>{d}</div></div></div>)}
+        </div>}
+      </>}
+
+      {tab === 3 && <div className="tile" style={{ padding: 16 }}>
+        <div className="rtiles">{rules.map(([i, t, s2], n) => <div key={t} className={ruleSel === n ? "on" : ""} onClick={() => setRuleSel(ruleSel === n ? null : n)}><span className="ri2">{i}</span><b>{t}</b><span>{s2}</span></div>)}</div>
+        {ruleSel != null && <div className="sub mu" style={{ fontSize: 12 }}>{rules[ruleSel][3]}</div>}
+      </div>}
 
       {A.planSheet && <div className="sheet" onClick={e => { if (e.target === e.currentTarget) A.setPlanSheet(false); }}><div className="sheetin">
         <div className="grab" />
@@ -222,7 +270,7 @@ function BulkPlan() {
   const maint = m || PHASES.bridge.kcalBase;
   const R = ({ a, b }) => <div className="row" style={{ alignItems: "flex-start" }}><span className="mu" style={{ minWidth: 110 }}>{a}</span><b style={{ textAlign: "right", fontWeight: 600 }}>{b}</b></div>;
   return (
-    <Sec id="bulkplan" title="BULK PLAN" color="#fb923c" right={"starts " + fmtD(TL.bulkStart)}>
+    <Sec id="bulkplan" title="Bulk details" color="#fb923c" right={"starts " + fmtD(TL.bulkStart)}>
       <div className="mu" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 10 }}>After the cut and Ramadan: 2 weeks at maintenance, then a lean bulk at 0.25–0.5% of body weight a week (Iraki et al. 2019).</div>
       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: "#60a5fa", margin: "8px 0 2px" }}>1 · MAINTAIN · {fmtD(TL.bridgeStart)} → {fmtD(TL.bridgeEnd)}</div>
       <R a="Calories" b={`${maint.toLocaleString()} every day (no refeed)`} />

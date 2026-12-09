@@ -109,6 +109,20 @@ button.chip,a.chip{cursor:pointer}
 .eff button.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
 .chk.sm{width:34px;height:34px;font-size:15px;justify-self:center}.setgrid.warm .num-input{opacity:.85}
 .banner{border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--lo) 10%,var(--card));border:1px solid color-mix(in srgb,var(--lo) 40%,transparent)}
+.seg2{display:flex;gap:4px;background:var(--card2);border-radius:10px;padding:3px}
+.seg2 button{all:unset;flex:1;text-align:center;font-size:11px;font-weight:600;padding:7px 0;border-radius:8px;color:var(--mu);cursor:pointer}.seg2 button.on{background:var(--card);color:var(--tx)}
+.cdn{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.cdn div{background:var(--card2);border-radius:12px;padding:9px 4px;text-align:center}.cdn b{display:block;font-size:19px}.cdn span{font-size:10px;color:var(--dim);line-height:1.3;display:block}
+.mrow{display:grid;grid-template-columns:86px 1fr 26px;align-items:center;gap:8px;font-size:12px;padding:3px 4px;border-radius:8px;cursor:pointer}.mrow.on{background:var(--card2)}
+.mrow .tr{position:relative;height:10px;background:var(--card2);border-radius:5px}
+.mrow .zone{position:absolute;top:0;bottom:0;left:50%;width:25%;background:color-mix(in srgb,var(--ok) 16%,transparent);border-left:1px dashed color-mix(in srgb,var(--ok) 50%,transparent);border-right:1px dashed color-mix(in srgb,var(--ok) 50%,transparent)}
+.mrow .fill{position:absolute;top:2px;bottom:2px;left:0;border-radius:4px}.mrow b{text-align:right}
+.cklist{display:flex;flex-direction:column;gap:7px;font-size:11px;flex:1;min-width:0}.cklist div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.cklist i{width:10px;height:10px;border-radius:3px;flex-shrink:0}.cklist span{color:var(--mu)}
+.mealtiles{display:grid;gap:5px;margin-top:12px}.mealtiles div{background:var(--card2);border-radius:10px;padding:8px 2px;text-align:center;font-size:10px;color:var(--mu);cursor:pointer;border:1px solid transparent}
+.mealtiles div.on{border-color:var(--acc)}.mealtiles b{display:block;font-size:14px;color:var(--tx)}.mealtiles span{font-size:15px}.mealtiles small{display:block;font-size:9px;color:var(--dim);margin-top:2px}
+.mtab{width:100%;font-size:12px;border-collapse:collapse}.mtab td{padding:7px 0;text-align:right}.mtab td:first-child{text-align:left}.mtab thead td{font-size:10px;color:var(--dim);padding:2px 0}.mtab .tot td{border-top:1px solid var(--line);font-weight:700}
+.rtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.rtiles div{background:var(--card2);border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;border:1px solid transparent}
+.rtiles div.on{border-color:var(--acc)}.rtiles .ri2{font-size:20px;display:block}.rtiles b{display:block;font-size:11px;margin-top:4px}.rtiles span{font-size:10px;color:var(--dim)}
 .gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;
 

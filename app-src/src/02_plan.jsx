@@ -220,3 +220,16 @@ const exIdForName = name => {
   for (const id in EX_ALIASES) if (EX_ALIASES[id].includes(name)) return id;
   return "x:" + name; // unknown old name: keep it, nothing is dropped
 };
+
+// which muscles each exercise trains: 1 = direct, 0.5 = partly (used for the weekly sets-per-muscle bars)
+const MUSCLE_ORDER = ["Chest", "Back", "Side delts", "Rear delts", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Calves", "Abs"];
+const MUSCLE_MAP = {
+  bench: { Chest: 1, Triceps: 0.5 }, incline_db_press: { Chest: 1, Triceps: 0.5 }, pec_deck: { Chest: 1 },
+  db_shoulder_press: { Triceps: 0.5, "Side delts": 0.5 },
+  pulldown: { Back: 1, Biceps: 0.5 }, cable_row_close: { Back: 1, Biceps: 0.5, "Rear delts": 0.5 }, chest_supported_row: { Back: 1, Biceps: 0.5, "Rear delts": 0.5 },
+  lateral_raise: { "Side delts": 1 }, rear_delt_fly: { "Rear delts": 1 },
+  ez_curl: { Biceps: 1 }, preacher_curl: { Biceps: 1 }, rope_pushdown: { Triceps: 1 }, overhead_tricep_ext: { Triceps: 1 },
+  hack_squat: { Quads: 1, Glutes: 0.5 }, leg_press: { Quads: 1, Glutes: 0.5 }, leg_press_high: { Quads: 1, Glutes: 1, Hamstrings: 0.5 }, leg_extension: { Quads: 1 },
+  leg_curl: { Hamstrings: 1 }, back_extension: { Hamstrings: 1, Glutes: 1 },
+  calf_standing: { Calves: 1 }, calf_leg_press: { Calves: 1 }, machine_crunch: { Abs: 1 }, cable_crunch: { Abs: 1 },
+};
