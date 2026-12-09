@@ -1,7 +1,7 @@
 // ---------- phase config ----------
 const PLAN_V = 3; // bump to reset stored phase settings to the defaults below
 // Phase timeline (all by date): CUT (start, cutWeeks) → MAINTAIN (bridgeWeeks) → BULK (bulkWeeks)
-const DEFAULT_SETTINGS = { planV: PLAN_V, cutWeeks: 13, bridgeWeeks: 2, bulkWeeks: 16, start: "2026-11-03", startWeight: 88.2, goalWeight: 77, waistBase: 100, waistGoal: 88, refeedDow: 5, bedtime: "06:00", dayEnd: "06:00", ramadanStart: "2027-02-08", ramadanEnd: "2027-03-08" };
+const DEFAULT_SETTINGS = { planV: PLAN_V, cutWeeks: 13, bridgeWeeks: 2, bulkWeeks: 16, start: "2026-11-03", startWeight: 88.2, goalWeight: 77, waistBase: 100, waistGoal: 88, refeedDow: 5, bedtime: "06:00", ramadanStart: "2027-02-08", ramadanEnd: "2027-03-08" };
 // one-off upgrade of saved settings (Dec 2026 review): goal 77 kg / waist 88 cm, cut deloads weeks 6 + 11
 const migrateSettings = s => ((s.rev || 0) >= 4 ? s : { ...s, rev: 4, goalWeight: 77, waistGoal: 88, deload: { ...(s.deload || {}), cut: [6, 11] } }); // refeedDow: default refeed day (0=Sun … 6=Sat)
 
