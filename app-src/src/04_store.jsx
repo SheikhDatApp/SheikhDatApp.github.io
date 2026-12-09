@@ -156,6 +156,29 @@ const workingBest = (hist, repMin) => {
   (hist || []).forEach(en => en.sets.forEach(s => { if (s.w > 0 && s.r != null && s.r >= repMin && (!best || s.w > best.w)) best = { w: s.w, r: s.r, date: en.date }; }));
   return best;
 };
+// estimated 1-rep max (Epley); used to compare sets of different reps
+const e1rm = s => (s && s.w > 0 && s.r > 0 && s.r <= 20 ? s.w * (1 + s.r / 30) : 0);
+// best ticked set before a date → { w, r, v }
+const bestBefore = (hist, before) => { let b = null; (hist || []).forEach(en => { if (en.date >= before) return; en.sets.forEach(s => { const v = e1rm(s); if (v && (!b || v > b.v)) b = { w: s.w, r: s.r, v, date: en.date }; }); }); return b; };
+// records: sessions since `from` where a set beat every earlier set of that exercise
+const recordsSince = (D, from) => {
+  const out = [];
+  EXERCISE_IDS_LOGGED(D).forEach(id => {
+    const h = exHistory(D, id);
+    h.forEach(en => { if (en.date < from) return; const prev = bestBefore(h, en.date); if (!prev) return;
+      const top = en.sets.filter(s => s.done !== false).reduce((a, s) => (e1rm(s) > e1rm(a) ? s : a), null);
+      if (top && e1rm(top) > prev.v + 0.01) out.push({ id, date: en.date, w: top.w, r: top.r, was: prev }); });
+  });
+  return out.sort((a, b) => (a.date < b.date ? 1 : -1));
+};
+const EXERCISE_IDS_LOGGED = D => { const ids = new Set(); Object.values(D.days || {}).forEach(d => Object.keys(d.lifts || {}).forEach(id => ids.add(id))); return [...ids]; };
+// warm-up sets live apart from working sets (days[date].warm[exId]) so they never affect targets, volume or records
+const setWarmSet = (doc, date, exId, n, si, patch) => editDay(doc, date, d => {
+  const warm = d.warm || {}; const arr = [...(warm[exId] || [])];
+  while (arr.length < Math.max(n, si + 1)) arr.push({ w: null, r: null, done: false });
+  arr[si] = { ...arr[si], ...patch };
+  return { ...d, warm: { ...warm, [exId]: arr } };
+});
 const lastSession = (hist, before) => { const h = (hist || []).filter(e => e.date < before && e.sets.some(setFilled)); return h.length ? h[h.length - 1] : null; };
 const sessionText = en => en.sets.filter(setFilled).map(s => (s.w != null ? s.w : "BW") + "×" + (s.r != null ? s.r : "?")).join("  ·  ");
 const daysIn = (D, from, to) => Object.keys(D.days || {}).filter(d => d >= from && d <= to);

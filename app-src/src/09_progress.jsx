@@ -57,6 +57,13 @@ function ProgressScreen() {
         </div>}
       </div>
 
+      {(() => { const rec = recordsSince(D, A.G.start || A.TL.cutStart); const seen = new Set(); const list = rec.filter(r => !seen.has(r.id) && seen.add(r.id)).slice(0, 6);
+        return list.length ? <>
+          <Lbl right={rec.length + " this cut"}>RECORDS</Lbl>
+          <div className="tile" style={{ padding: "4px 14px" }}>
+            {list.map(r => <div key={r.id + r.date} className="exrow"><span>🏆 <b>{exName(r.id)}</b> {fmtKg(r.w)} × {r.r}</span><span className="dim" style={{ fontSize: 11 }}>{r.date === A.today ? "today" : fmtD(r.date)}</span></div>)}
+          </div></> : null; })()}
+
       <Lbl>LOGS</Lbl>
       <Sec id="weightlog" title="WEIGHT LOG" right={`${dws.length} days`} color="var(--acc)">
         <WeightAdd />

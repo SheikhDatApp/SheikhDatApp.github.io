@@ -96,6 +96,8 @@ function TodayScreen() {
         <button className="ghost" onClick={() => A.dismissMissed(missed.d)}>Skip</button>
       </div>}
 
+      {!preview && date === today && <DeloadCheck />}
+
       {/* hero */}
       <div className="hero" style={{ "--c": day.color, marginTop: 4 }}>
         {!preview ? <Ring pct={ringPct} /> : <div className="ring" style={{ display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30 }}>{day.kind === "lift" ? "🏋️" : dayKey === "WALK" ? "🚶" : "😴"}</div>}
@@ -192,6 +194,12 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
         const mark = prog ? (prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "coach" || prog.dir === "pin" ? " 📌" : "") : "";
         const tline = bw ? `${ex.r}${/sec/.test(ex.r) ? "" : " reps"}` : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${ex.r}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
         const pn = panel[ex.id];
+        const prev = bw ? null : bestBefore(entries, showDate);
+        const isPR = st => st && st.done && prev && e1rm(st) > prev.v + 0.01;
+        const prSet = (todaySets || []).filter(isPR).sort((a, b) => e1rm(b) - e1rm(a))[0];
+        // warm-ups: on the first exercise for each muscle group (count set per exercise in the plan)
+        const warmPlan = !readOnly && ex.wu && target != null ? warmupsFor(ex, target, ex.wu) : null;
+        const warmSets = (dayOf(D, showDate).warm || {})[ex.id] || [];
         return (
           <div className="exc" key={ex.id} style={{ borderColor: done === nS ? "color-mix(in srgb,var(--ok) 35%,transparent)" : undefined }}>
             <div className="exh" onClick={() => setOpenEx(open ? null : ei)}>
@@ -205,12 +213,23 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
             {open && (
               <div className="exb">
                 <div className="dim" style={{ fontSize: 11, marginBottom: 10 }}>{last ? `Last ${fmtD(last.date)}: ${sessionText(last)}` : "No history yet"} · rest {ex.rest}</div>
+                {warmPlan && warmPlan.map((wp, wi) => { const ws = warmSets[wi] || {}; const won = !!ws.done;
+                  return (
+                    <div className="setgrid warm" key={"w" + wi} style={{ marginBottom: 8, gridTemplateColumns: "24px 1fr 1fr 42px" }}>
+                      <span title="Warm-up" style={{ fontSize: 13 }}>🔥</span>
+                      <Num value={ws.w} placeholder={wp.w === 0 ? "bar" : fmtKg(wp.w)} onChange={v => A.setWarm(ex.id, warmPlan.length, wi, { w: v })} small />
+                      <Num value={ws.r} placeholder={String(wp.r)} dec={false} onChange={v => A.setWarm(ex.id, warmPlan.length, wi, { r: v })} small />
+                      <button className={"chk sm" + (won ? " on" : "")} style={won ? { background: "var(--lo)", borderColor: "var(--lo)" } : null} onClick={() => {
+                        const patch = { done: !won }; if (!won) { if (ws.w == null && wp.w > 0) patch.w = wp.w; if (ws.r == null) patch.r = wp.r; }
+                        A.setWarm(ex.id, warmPlan.length, wi, patch); if (!won) A.startRest(wi === warmPlan.length - 1 ? 90 : 45, wi === warmPlan.length - 1 ? "then set 1" : "warm-up");
+                      }}>✓</button>
+                    </div>); })}
                 {!readOnly && Array.from({ length: nS }).map((_, si) => {
                   const on = !!(todaySets[si] || {}).done;
                   const st = todaySets[si] || { w: null, r: null };
                   return (
                     <div className="setgrid" key={si} style={{ marginBottom: 8, gridTemplateColumns: "24px 1fr 1fr 42px" }}>
-                      <span className="dim" style={{ fontSize: 12, fontWeight: 700 }}>{si + 1}</span>
+                      <span className="dim" style={{ fontSize: 12, fontWeight: 700 }}>{isPR(st) ? "🏆" : si + 1}</span>
                       {bw ? <span className="dim" style={{ textAlign: "center", fontSize: 12 }}>BW</span> : <Num value={st.w} placeholder={target != null ? fmtKg(target) : "kg"} onChange={v => A.setSet(ex.id, nS, si, { w: v })} />}
                       <Num value={st.r} placeholder={String(rmin)} dec={false} onChange={v => A.setSet(ex.id, nS, si, { r: v })} />
                       <button className={"chk" + (on ? " on" : "")} style={on ? { background: "var(--ok)", borderColor: "var(--ok)" } : null} onClick={() => {
@@ -222,11 +241,13 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
                     </div>
                   );
                 })}
+                {prSet && <div style={{ fontSize: 12, color: "var(--lo)", fontWeight: 600, margin: "0 0 8px" }}>🏆 New best: {fmtKg(prSet.w)} × {prSet.r} (was {fmtKg(prev.w)} × {prev.r})</div>}
                 {!readOnly && done === nS && (() => { const ef = (dayOf(D, showDate).effort || {})[ex.id];
                   return <div className="eff"><span>Last set felt</span>{[["e", "Easy", "var(--ok)", "3+ reps left"], ["r", "Right", "var(--acc)", "1–2 reps left"], ["h", "Grinder", "var(--lo)", "barely made it"]].map(([v, l, c, sub]) =>
                     <button key={v} className={ef === v ? "on" : ""} style={{ "--c": c }} onClick={() => A.setEffort(ex.id, ef === v ? null : v)}>{l}<small>{sub}</small></button>)}</div>; })()}
                 <div className="mini">
                   <a className={pn === "form" ? "on" : ""} onClick={() => togglePanel(ex.id, "form")}>ⓘ Form</a>
+                  {!bw && entries.length > 1 && <a className={pn === "hist" ? "on" : ""} onClick={() => togglePanel(ex.id, "hist")}>📈 History</a>}
                   {!readOnly && (ex.orig || (ALTS[ex.id] || []).length > 0) && <a className={pn === "swap" ? "on" : ""} onClick={() => togglePanel(ex.id, "swap")}>⇄ Swap</a>}
                   {!readOnly && !bw && <a className={pn === "pin" || pinActive ? "on" : ""} onClick={() => togglePanel(ex.id, "pin")}>📌 Next time</a>}
                   {!readOnly && <a className={pn === "note" || exNotes[ex.id] ? "on" : ""} onClick={() => togglePanel(ex.id, "note")}>{exNotes[ex.id] ? "✎ Note" : "＋ Note"}</a>}
@@ -235,6 +256,7 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
                 {pn === "swap" && <div className="sub">{ex.orig ? <a className="lnk" onClick={() => { A.setSub(ex.orig.id, null); togglePanel(ex.id, "swap"); }}>↺ Back to {ex.orig.n}</a>
                   : <><div className="dim" style={{ marginBottom: 8 }}>Machine busy or broken? Today only:</div><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{ALTS[ex.id].map(([aid]) => <button key={aid} className="btn sm" onClick={() => A.setSub(ex.id, aid)}>{altDef(aid).n}</button>)}</div></>}</div>}
                 {pn === "pin" && <div className="sub" style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="mu" style={{ flex: 1 }}>Next time use</span><div style={{ width: 80 }}><Num value={pinActive ? pin.w : null} placeholder={target != null ? fmtKg(target) : "kg"} onChange={v => A.setPin(ex.id, v)} small /></div><span className="dim">kg</span></div>}
+                {pn === "hist" && <ExHistory entries={entries} color={day.color} />}
                 {pn === "note" && <Comment value={exNotes[ex.id]} onChange={tx => A.setExNote(ex.id, tx)} label="Note" placeholder="Form, feel, pain, setup…" startOpen />}
               </div>
             )}
@@ -337,6 +359,71 @@ function Comment({ value, onChange, label, placeholder, startOpen }) {
     <div style={{ marginTop: 10 }}>
       <div className="dim" style={{ fontSize: 10, fontWeight: 700, letterSpacing: .6, marginBottom: 4 }}>{label.toUpperCase()}</div>
       <textarea className="field" style={{ margin: 0, minHeight: 60, resize: "vertical" }} placeholder={placeholder} value={value || ""} onChange={e => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+
+// warm-up ramp toward today's target (n sets). Barbell: w is plates only, 0 = empty bar.
+const WU_RAMPS = { 1: [[0.6, 6]], 2: [[0.5, 8], [0.75, 3]], 3: [[0.5, 8], [0.7, 4], [0.85, 2]], 4: [[0.4, 10], [0.55, 6], [0.7, 3], [0.85, 1]] };
+function warmupsFor(ex, target, n) {
+  const step = loadStep(ex, target); const ramp = WU_RAMPS[Math.min(4, Math.max(1, n))];
+  const list = ex.bar
+    ? (n >= 4 ? [{ w: 0, r: 10 }, ...WU_RAMPS[3].map(([p, r]) => ({ w: Math.max(0, roundTo((target + ex.bar) * p - ex.bar, step)), r }))] : ramp.map(([p, r]) => ({ w: Math.max(0, roundTo((target + ex.bar) * p - ex.bar, step)), r })))
+    : ramp.map(([p, r]) => ({ w: Math.max(step, roundTo(target * p, step)), r }));
+  return list.filter((x, i, a) => i === 0 || x.w > a[i - 1].w);
+}
+
+// 📈 top set per session (last 10) + best ever
+function ExHistory({ entries, color }) {
+  const ss = entries.map(en => { const t = en.sets.filter(s => s.w > 0).reduce((a, s) => (!a || s.w > a.w || (s.w === a.w && (s.r || 0) > (a.r || 0)) ? s : a), null); return t ? { date: en.date, w: t.w, r: t.r } : null; }).filter(Boolean).slice(-10);
+  if (ss.length < 2) return <div className="sub mu">Not enough history yet.</div>;
+  const best = entries.reduce((b, en) => { en.sets.forEach(s => { if (e1rm(s) && (!b || e1rm(s) > e1rm(b))) b = { ...s, date: en.date }; }); return b; }, null);
+  const ws = ss.map(x => x.w), lo = Math.min(...ws), hi = Math.max(...ws), rng = hi - lo || 1;
+  const X = i => 10 + (i * 280) / (ss.length - 1), Y = w => 58 - ((w - lo) / rng) * 46;
+  return (
+    <div className="sub">
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}><span className="mu">Top set · last {ss.length} sessions</span>{best && <span className="mu">Best <b style={{ color: "var(--tx)" }}>{fmtKg(best.w)} × {best.r}</b> 🏆</span>}</div>
+      <svg viewBox="0 0 300 70" style={{ width: "100%", height: 70, marginTop: 4 }}>
+        <polyline points={ss.map((x, i) => X(i) + "," + Y(x.w)).join(" ")} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
+        {ss.map((x, i) => <circle key={i} cx={X(i)} cy={Y(x.w)} r={i === ss.length - 1 ? 4 : 3} fill={i === ss.length - 1 ? "var(--lo)" : color} />)}
+      </svg>
+      <div className="dim" style={{ display: "flex", justifyContent: "space-between", fontSize: 10 }}><span>{fmtD(ss[0].date)} · {fmtKg(ss[0].w)} × {ss[0].r}</span><span>{fmtD(ss[ss.length - 1].date)} · {fmtKg(ss[ss.length - 1].w)} × {ss[ss.length - 1].r}</span></div>
+    </div>
+  );
+}
+
+
+// Early-deload check: 2 of 3 warning signs in the last 7 days → suggest deloading next week
+function deloadSignals(A) {
+  const { D, today } = A; const from = addDays(today, -6); const signs = [];
+  let down = 0;
+  daysIn(D, from, today).forEach(d => Object.keys(D.days[d].lifts || {}).forEach(id => {
+    const top = arr => arr.filter(s => s.w > 0 && s.done !== false).reduce((a, s) => (!a || s.w > a.w || (s.w === a.w && (s.r || 0) > (a.r || 0)) ? s : a), null);
+    const t = top(D.days[d].lifts[id]); if (!t) return;
+    const p = lastSession(exHistory(D, id), d); const pt = p && top(p.sets); if (!pt) return;
+    if (t.w < pt.w || (t.w === pt.w && (t.r || 0) <= (pt.r || 0) - 2)) down++;
+  }));
+  if (down >= 2) signs.push(down + " lifts went ↓");
+  const notes = daysIn(D, from, today).flatMap(d => [D.days[d].note || "", ...Object.values(D.days[d].exNotes || {})]).join(" ");
+  if (/\b(pain|painful|ache|aching|hurt|hurts|injur)/i.test(notes)) signs.push("pain mentioned in your notes");
+  const sl = daysIn(D, from, today).map(d => D.days[d].sleep).filter(v => v != null);
+  const shortN = sl.filter(v => v < 6).length; if (sl.length >= 4 && shortN >= 4) signs.push("under 6 h sleep on " + shortN + " nights");
+  return signs;
+}
+function DeloadCheck() {
+  const A = useContext(Ctx); const { ph, phaseWeek, isDeload, S } = A;
+  const key = "recomp:deloadDismiss"; const [hid, setHid] = useState(() => { try { return localStorage.getItem(key) === A.phaseId + ":" + phaseWeek; } catch (e) { return false; } });
+  if (hid || isDeload || phaseWeek < 1 || phaseWeek >= ph.weeks || (ph.deload || []).includes(phaseWeek + 1)) return null;
+  const signs = deloadSignals(A); if (signs.length < 2) return null;
+  return (
+    <div className="banner">
+      <div style={{ display: "flex", gap: 12, alignItems: "center" }}><div style={{ fontSize: 22 }}>⚠️</div>
+        <div style={{ flex: 1 }}><b style={{ fontSize: 13 }}>Consider a deload next week</b><div className="mu" style={{ fontSize: 11, marginTop: 2 }}>{signs.join(" · ")}</div></div></div>
+      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+        <button className="btn sm" style={{ background: "var(--lo)", borderColor: "var(--lo)", color: "#1a1300" }} onClick={() => A.saveSettings({ deload: { ...(S.deload || {}), [A.phaseId]: [...(ph.deload || []), phaseWeek + 1].sort((a, b) => a - b) } })}>Deload week {phaseWeek + 1}</button>
+        <button className="btn sm" onClick={() => { try { localStorage.setItem(key, A.phaseId + ":" + phaseWeek); } catch (e) {} setHid(true); }}>Not now</button>
+      </div>
     </div>
   );
 }

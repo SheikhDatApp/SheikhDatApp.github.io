@@ -107,6 +107,8 @@ button.chip,a.chip{cursor:pointer}
 .eff button{all:unset;cursor:pointer;flex:1;text-align:center;font-size:12px;font-weight:600;padding:7px 0;border-radius:10px;border:1px solid var(--line);color:var(--mu)}
 .eff button small{display:block;font-size:9px;font-weight:500;color:var(--dim);margin-top:1px}.eff button.on small{color:inherit;opacity:.8}
 .eff button.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.chk.sm{width:34px;height:34px;font-size:15px;justify-self:center}.setgrid.warm .num-input{opacity:.85}
+.banner{border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--lo) 10%,var(--card));border:1px solid color-mix(in srgb,var(--lo) 40%,transparent)}
 .gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;
 

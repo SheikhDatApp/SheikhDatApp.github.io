@@ -208,6 +208,7 @@ const DAYS = {
     focus: "Chest · back · shoulders — the heavy upper day",
     ex: [{
       id: "bench",
+      wu: 3,
       n: "Barbell Bench Press",
       bar: 20,
       s: 4,
@@ -216,6 +217,7 @@ const DAYS = {
       tip: "Log plates only (the app adds a +20 kg bar note). Full range: touch your chest every rep, 3 min rest. Retract shoulder blades, feet planted, 3-second controlled descent."
     }, {
       id: "pulldown",
+      wu: 1,
       n: "Weighted Pull-ups / Lat Pulldown",
       s: 4,
       r: "8–10",
@@ -223,6 +225,7 @@ const DAYS = {
       tip: "Use a weight that lets you get a full stretch overhead and pull to the upper chest — 50–55 for now. Full stretch at the bottom, drive elbows to hips."
     }, {
       id: "db_shoulder_press",
+      wu: 1,
       db: true,
       n: "Seated DB Shoulder Press",
       s: 3,
@@ -278,6 +281,7 @@ const DAYS = {
     focus: "Quads — machine squat day (back-friendly)",
     ex: [{
       id: "hack_squat",
+      wu: 3,
       n: "Hack Squat (machine)",
       s: 4,
       r: "8–10",
@@ -293,6 +297,7 @@ const DAYS = {
       tip: "Feet shoulder-width mid-platform, toes slightly out. Lower only until your lower back starts to lift off the pad — no deeper. Knees track over toes, never lock out. Joint ache near the hip/knee: go a little wider, toes out more, shorten the range."
     }, {
       id: "leg_curl",
+      wu: 1,
       n: "Seated Leg Curl",
       s: 3,
       r: "10–12",
@@ -323,6 +328,7 @@ const DAYS = {
     focus: "Incline, rows, side + rear delts, arms",
     ex: [{
       id: "incline_db_press",
+      wu: 2,
       db: true,
       n: "Incline DB Press",
       s: 4,
@@ -331,6 +337,7 @@ const DAYS = {
       tip: "30–45° incline, squeeze at the top."
     }, {
       id: "chest_supported_row",
+      wu: 1,
       n: "Chest-Supported Row",
       s: 3,
       r: "10–12",
@@ -375,6 +382,7 @@ const DAYS = {
     focus: "Hamstrings, glutes + quad finisher",
     ex: [{
       id: "leg_curl",
+      wu: 2,
       n: "Seated Leg Curl",
       s: 4,
       r: "10–12",
@@ -382,6 +390,7 @@ const DAYS = {
       tip: "Seated, not lying: in research seated curls grew the hamstrings more (+14% vs +9%). Lean slightly forward, full stretch, slow 3-sec lowering. Lying curl is the backup if the machine is busy."
     }, {
       id: "leg_press_high",
+      wu: 1,
       n: "Leg Press (feet high & wide)",
       s: 3,
       r: "12–15",
@@ -1187,6 +1196,68 @@ const workingBest = (hist, repMin) => {
   }));
   return best;
 };
+const e1rm = s => s && s.w > 0 && s.r > 0 && s.r <= 20 ? s.w * (1 + s.r / 30) : 0;
+const bestBefore = (hist, before) => {
+  let b = null;
+  (hist || []).forEach(en => {
+    if (en.date >= before) return;
+    en.sets.forEach(s => {
+      const v = e1rm(s);
+      if (v && (!b || v > b.v)) b = {
+        w: s.w,
+        r: s.r,
+        v,
+        date: en.date
+      };
+    });
+  });
+  return b;
+};
+const recordsSince = (D, from) => {
+  const out = [];
+  EXERCISE_IDS_LOGGED(D).forEach(id => {
+    const h = exHistory(D, id);
+    h.forEach(en => {
+      if (en.date < from) return;
+      const prev = bestBefore(h, en.date);
+      if (!prev) return;
+      const top = en.sets.filter(s => s.done !== false).reduce((a, s) => e1rm(s) > e1rm(a) ? s : a, null);
+      if (top && e1rm(top) > prev.v + 0.01) out.push({
+        id,
+        date: en.date,
+        w: top.w,
+        r: top.r,
+        was: prev
+      });
+    });
+  });
+  return out.sort((a, b) => a.date < b.date ? 1 : -1);
+};
+const EXERCISE_IDS_LOGGED = D => {
+  const ids = new Set();
+  Object.values(D.days || {}).forEach(d => Object.keys(d.lifts || {}).forEach(id => ids.add(id)));
+  return [...ids];
+};
+const setWarmSet = (doc, date, exId, n, si, patch) => editDay(doc, date, d => {
+  const warm = d.warm || {};
+  const arr = [...(warm[exId] || [])];
+  while (arr.length < Math.max(n, si + 1)) arr.push({
+    w: null,
+    r: null,
+    done: false
+  });
+  arr[si] = {
+    ...arr[si],
+    ...patch
+  };
+  return {
+    ...d,
+    warm: {
+      ...warm,
+      [exId]: arr
+    }
+  };
+});
 const lastSession = (hist, before) => {
   const h = (hist || []).filter(e => e.date < before && e.sets.some(setFilled));
   return h.length ? h[h.length - 1] : null;
@@ -1742,6 +1813,7 @@ function App() {
     });
     return n;
   });
+  const setWarm = (exId, n, si, patch) => apply(d => setWarmSet(d, logRef.current, exId, n, si, patch));
   const setEffort = (exId, v) => apply(d => editDay(d, logRef.current, x => {
     const m = {
       ...(x.effort || {})
@@ -1803,6 +1875,7 @@ function App() {
     });
   });
   const A = {
+    setWarm,
     setEffort,
     rest,
     setRest,
@@ -2210,6 +2283,8 @@ button.chip,a.chip{cursor:pointer}
 .eff button{all:unset;cursor:pointer;flex:1;text-align:center;font-size:12px;font-weight:600;padding:7px 0;border-radius:10px;border:1px solid var(--line);color:var(--mu)}
 .eff button small{display:block;font-size:9px;font-weight:500;color:var(--dim);margin-top:1px}.eff button.on small{color:inherit;opacity:.8}
 .eff button.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.chk.sm{width:34px;height:34px;font-size:15px;justify-self:center}.setgrid.warm .num-input{opacity:.85}
+.banner{border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--lo) 10%,var(--card));border:1px solid color-mix(in srgb,var(--lo) 40%,transparent)}
 .gear{width:32px;height:32px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--mu);padding:0}
 `;
 const Card = ({
@@ -2823,7 +2898,7 @@ function TodayScreen() {
   }, "Do today"), React.createElement("button", {
     className: "ghost",
     onClick: () => A.dismissMissed(missed.d)
-  }, "Skip")), React.createElement("div", {
+  }, "Skip")), !preview && date === today && React.createElement(DeloadCheck, null), React.createElement("div", {
     className: "hero",
     style: {
       "--c": day.color,
@@ -3141,6 +3216,11 @@ function LiftList({
     const mark = prog ? prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "coach" || prog.dir === "pin" ? " 📌" : "" : "";
     const tline = bw ? `${ex.r}${/sec/.test(ex.r) ? "" : " reps"}` : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${ex.r}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
     const pn = panel[ex.id];
+    const prev = bw ? null : bestBefore(entries, showDate);
+    const isPR = st => st && st.done && prev && e1rm(st) > prev.v + 0.01;
+    const prSet = (todaySets || []).filter(isPR).sort((a, b) => e1rm(b) - e1rm(a))[0];
+    const warmPlan = !readOnly && ex.wu && target != null ? warmupsFor(ex, target, ex.wu) : null;
+    const warmSets = (dayOf(D, showDate).warm || {})[ex.id] || [];
     return React.createElement("div", {
       className: "exc",
       key: ex.id,
@@ -3182,7 +3262,55 @@ function LiftList({
         fontSize: 11,
         marginBottom: 10
       }
-    }, last ? `Last ${fmtD(last.date)}: ${sessionText(last)}` : "No history yet", " · rest ", ex.rest), !readOnly && Array.from({
+    }, last ? `Last ${fmtD(last.date)}: ${sessionText(last)}` : "No history yet", " · rest ", ex.rest), warmPlan && warmPlan.map((wp, wi) => {
+      const ws = warmSets[wi] || {};
+      const won = !!ws.done;
+      return React.createElement("div", {
+        className: "setgrid warm",
+        key: "w" + wi,
+        style: {
+          marginBottom: 8,
+          gridTemplateColumns: "24px 1fr 1fr 42px"
+        }
+      }, React.createElement("span", {
+        title: "Warm-up",
+        style: {
+          fontSize: 13
+        }
+      }, "🔥"), React.createElement(Num, {
+        value: ws.w,
+        placeholder: wp.w === 0 ? "bar" : fmtKg(wp.w),
+        onChange: v => A.setWarm(ex.id, warmPlan.length, wi, {
+          w: v
+        }),
+        small: true
+      }), React.createElement(Num, {
+        value: ws.r,
+        placeholder: String(wp.r),
+        dec: false,
+        onChange: v => A.setWarm(ex.id, warmPlan.length, wi, {
+          r: v
+        }),
+        small: true
+      }), React.createElement("button", {
+        className: "chk sm" + (won ? " on" : ""),
+        style: won ? {
+          background: "var(--lo)",
+          borderColor: "var(--lo)"
+        } : null,
+        onClick: () => {
+          const patch = {
+            done: !won
+          };
+          if (!won) {
+            if (ws.w == null && wp.w > 0) patch.w = wp.w;
+            if (ws.r == null) patch.r = wp.r;
+          }
+          A.setWarm(ex.id, warmPlan.length, wi, patch);
+          if (!won) A.startRest(wi === warmPlan.length - 1 ? 90 : 45, wi === warmPlan.length - 1 ? "then set 1" : "warm-up");
+        }
+      }, "✓"));
+    }), !readOnly && Array.from({
       length: nS
     }).map((_, si) => {
       const on = !!(todaySets[si] || {}).done;
@@ -3203,7 +3331,7 @@ function LiftList({
           fontSize: 12,
           fontWeight: 700
         }
-      }, si + 1), bw ? React.createElement("span", {
+      }, isPR(st) ? "🏆" : si + 1), bw ? React.createElement("span", {
         className: "dim",
         style: {
           textAlign: "center",
@@ -3240,7 +3368,14 @@ function LiftList({
           if (!on) A.startRest(restSeconds(ex.rest), ex.n);
         }
       }, "✓"));
-    }), !readOnly && done === nS && (() => {
+    }), prSet && React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: "var(--lo)",
+        fontWeight: 600,
+        margin: "0 0 8px"
+      }
+    }, "🏆 New best: ", fmtKg(prSet.w), " × ", prSet.r, " (was ", fmtKg(prev.w), " × ", prev.r, ")"), !readOnly && done === nS && (() => {
       const ef = (dayOf(D, showDate).effort || {})[ex.id];
       return React.createElement("div", {
         className: "eff"
@@ -3257,7 +3392,10 @@ function LiftList({
     }, React.createElement("a", {
       className: pn === "form" ? "on" : "",
       onClick: () => togglePanel(ex.id, "form")
-    }, "ⓘ Form"), !readOnly && (ex.orig || (ALTS[ex.id] || []).length > 0) && React.createElement("a", {
+    }, "ⓘ Form"), !bw && entries.length > 1 && React.createElement("a", {
+      className: pn === "hist" ? "on" : "",
+      onClick: () => togglePanel(ex.id, "hist")
+    }, "📈 History"), !readOnly && (ex.orig || (ALTS[ex.id] || []).length > 0) && React.createElement("a", {
       className: pn === "swap" ? "on" : "",
       onClick: () => togglePanel(ex.id, "swap")
     }, "⇄ Swap"), !readOnly && !bw && React.createElement("a", {
@@ -3328,7 +3466,10 @@ function LiftList({
       small: true
     })), React.createElement("span", {
       className: "dim"
-    }, "kg")), pn === "note" && React.createElement(Comment, {
+    }, "kg")), pn === "hist" && React.createElement(ExHistory, {
+      entries: entries,
+      color: day.color
+    }), pn === "note" && React.createElement(Comment, {
       value: exNotes[ex.id],
       onChange: tx => A.setExNote(ex.id, tx),
       label: "Note",
@@ -3607,6 +3748,203 @@ function Comment({
     value: value || "",
     onChange: e => onChange(e.target.value)
   }));
+}
+const WU_RAMPS = {
+  1: [[0.6, 6]],
+  2: [[0.5, 8], [0.75, 3]],
+  3: [[0.5, 8], [0.7, 4], [0.85, 2]],
+  4: [[0.4, 10], [0.55, 6], [0.7, 3], [0.85, 1]]
+};
+function warmupsFor(ex, target, n) {
+  const step = loadStep(ex, target);
+  const ramp = WU_RAMPS[Math.min(4, Math.max(1, n))];
+  const list = ex.bar ? n >= 4 ? [{
+    w: 0,
+    r: 10
+  }, ...WU_RAMPS[3].map(([p, r]) => ({
+    w: Math.max(0, roundTo((target + ex.bar) * p - ex.bar, step)),
+    r
+  }))] : ramp.map(([p, r]) => ({
+    w: Math.max(0, roundTo((target + ex.bar) * p - ex.bar, step)),
+    r
+  })) : ramp.map(([p, r]) => ({
+    w: Math.max(step, roundTo(target * p, step)),
+    r
+  }));
+  return list.filter((x, i, a) => i === 0 || x.w > a[i - 1].w);
+}
+function ExHistory({
+  entries,
+  color
+}) {
+  const ss = entries.map(en => {
+    const t = en.sets.filter(s => s.w > 0).reduce((a, s) => !a || s.w > a.w || s.w === a.w && (s.r || 0) > (a.r || 0) ? s : a, null);
+    return t ? {
+      date: en.date,
+      w: t.w,
+      r: t.r
+    } : null;
+  }).filter(Boolean).slice(-10);
+  if (ss.length < 2) return React.createElement("div", {
+    className: "sub mu"
+  }, "Not enough history yet.");
+  const best = entries.reduce((b, en) => {
+    en.sets.forEach(s => {
+      if (e1rm(s) && (!b || e1rm(s) > e1rm(b))) b = {
+        ...s,
+        date: en.date
+      };
+    });
+    return b;
+  }, null);
+  const ws = ss.map(x => x.w),
+    lo = Math.min(...ws),
+    hi = Math.max(...ws),
+    rng = hi - lo || 1;
+  const X = i => 10 + i * 280 / (ss.length - 1),
+    Y = w => 58 - (w - lo) / rng * 46;
+  return React.createElement("div", {
+    className: "sub"
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      fontSize: 11
+    }
+  }, React.createElement("span", {
+    className: "mu"
+  }, "Top set · last ", ss.length, " sessions"), best && React.createElement("span", {
+    className: "mu"
+  }, "Best ", React.createElement("b", {
+    style: {
+      color: "var(--tx)"
+    }
+  }, fmtKg(best.w), " × ", best.r), " 🏆")), React.createElement("svg", {
+    viewBox: "0 0 300 70",
+    style: {
+      width: "100%",
+      height: 70,
+      marginTop: 4
+    }
+  }, React.createElement("polyline", {
+    points: ss.map((x, i) => X(i) + "," + Y(x.w)).join(" "),
+    fill: "none",
+    stroke: color,
+    strokeWidth: "2.5",
+    strokeLinejoin: "round"
+  }), ss.map((x, i) => React.createElement("circle", {
+    key: i,
+    cx: X(i),
+    cy: Y(x.w),
+    r: i === ss.length - 1 ? 4 : 3,
+    fill: i === ss.length - 1 ? "var(--lo)" : color
+  }))), React.createElement("div", {
+    className: "dim",
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      fontSize: 10
+    }
+  }, React.createElement("span", null, fmtD(ss[0].date), " · ", fmtKg(ss[0].w), " × ", ss[0].r), React.createElement("span", null, fmtD(ss[ss.length - 1].date), " · ", fmtKg(ss[ss.length - 1].w), " × ", ss[ss.length - 1].r)));
+}
+function deloadSignals(A) {
+  const {
+    D,
+    today
+  } = A;
+  const from = addDays(today, -6);
+  const signs = [];
+  let down = 0;
+  daysIn(D, from, today).forEach(d => Object.keys(D.days[d].lifts || {}).forEach(id => {
+    const top = arr => arr.filter(s => s.w > 0 && s.done !== false).reduce((a, s) => !a || s.w > a.w || s.w === a.w && (s.r || 0) > (a.r || 0) ? s : a, null);
+    const t = top(D.days[d].lifts[id]);
+    if (!t) return;
+    const p = lastSession(exHistory(D, id), d);
+    const pt = p && top(p.sets);
+    if (!pt) return;
+    if (t.w < pt.w || t.w === pt.w && (t.r || 0) <= (pt.r || 0) - 2) down++;
+  }));
+  if (down >= 2) signs.push(down + " lifts went ↓");
+  const notes = daysIn(D, from, today).flatMap(d => [D.days[d].note || "", ...Object.values(D.days[d].exNotes || {})]).join(" ");
+  if (/\b(pain|painful|ache|aching|hurt|hurts|injur)/i.test(notes)) signs.push("pain mentioned in your notes");
+  const sl = daysIn(D, from, today).map(d => D.days[d].sleep).filter(v => v != null);
+  const shortN = sl.filter(v => v < 6).length;
+  if (sl.length >= 4 && shortN >= 4) signs.push("under 6 h sleep on " + shortN + " nights");
+  return signs;
+}
+function DeloadCheck() {
+  const A = useContext(Ctx);
+  const {
+    ph,
+    phaseWeek,
+    isDeload,
+    S
+  } = A;
+  const key = "recomp:deloadDismiss";
+  const [hid, setHid] = useState(() => {
+    try {
+      return localStorage.getItem(key) === A.phaseId + ":" + phaseWeek;
+    } catch (e) {
+      return false;
+    }
+  });
+  if (hid || isDeload || phaseWeek < 1 || phaseWeek >= ph.weeks || (ph.deload || []).includes(phaseWeek + 1)) return null;
+  const signs = deloadSignals(A);
+  if (signs.length < 2) return null;
+  return React.createElement("div", {
+    className: "banner"
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 12,
+      alignItems: "center"
+    }
+  }, React.createElement("div", {
+    style: {
+      fontSize: 22
+    }
+  }, "⚠️"), React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }, React.createElement("b", {
+    style: {
+      fontSize: 13
+    }
+  }, "Consider a deload next week"), React.createElement("div", {
+    className: "mu",
+    style: {
+      fontSize: 11,
+      marginTop: 2
+    }
+  }, signs.join(" · ")))), React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginTop: 10
+    }
+  }, React.createElement("button", {
+    className: "btn sm",
+    style: {
+      background: "var(--lo)",
+      borderColor: "var(--lo)",
+      color: "#1a1300"
+    },
+    onClick: () => A.saveSettings({
+      deload: {
+        ...(S.deload || {}),
+        [A.phaseId]: [...(ph.deload || []), phaseWeek + 1].sort((a, b) => a - b)
+      }
+    })
+  }, "Deload week ", phaseWeek + 1), React.createElement("button", {
+    className: "btn sm",
+    onClick: () => {
+      try {
+        localStorage.setItem(key, A.phaseId + ":" + phaseWeek);
+      } catch (e) {}
+      setHid(true);
+    }
+  }, "Not now")));
 }
 function coachVerdict(A) {
   const {
@@ -4222,7 +4560,27 @@ function ProgressScreen() {
       color: waistNow <= cm ? "var(--ok)" : "var(--mu)",
       border: "1px solid var(--line)"
     }
-  }, fmtD(wk), ": ≤ ", cm, " cm")))), React.createElement(Lbl, null, "LOGS"), React.createElement(Sec, {
+  }, fmtD(wk), ": ≤ ", cm, " cm")))), (() => {
+    const rec = recordsSince(D, A.G.start || A.TL.cutStart);
+    const seen = new Set();
+    const list = rec.filter(r => !seen.has(r.id) && seen.add(r.id)).slice(0, 6);
+    return list.length ? React.createElement(React.Fragment, null, React.createElement(Lbl, {
+      right: rec.length + " this cut"
+    }, "RECORDS"), React.createElement("div", {
+      className: "tile",
+      style: {
+        padding: "4px 14px"
+      }
+    }, list.map(r => React.createElement("div", {
+      key: r.id + r.date,
+      className: "exrow"
+    }, React.createElement("span", null, "🏆 ", React.createElement("b", null, exName(r.id)), " ", fmtKg(r.w), " × ", r.r), React.createElement("span", {
+      className: "dim",
+      style: {
+        fontSize: 11
+      }
+    }, r.date === A.today ? "today" : fmtD(r.date)))))) : null;
+  })(), React.createElement(Lbl, null, "LOGS"), React.createElement(Sec, {
     id: "weightlog",
     title: "WEIGHT LOG",
     right: `${dws.length} days`,
@@ -4661,6 +5019,10 @@ function PlanScreen() {
     i: "🎯",
     t: "Effort",
     d: "Compounds 1–2 reps left · isolation 0–1 · clean reps only"
+  }), React.createElement(Rule, {
+    i: "🔥",
+    t: "Warm up",
+    d: "5 min easy treadmill, then the 🔥 sets on the first exercise for each muscle · 45 s between, 90 s before set 1"
   }), React.createElement(Rule, {
     i: "⏱",
     t: "Rest",

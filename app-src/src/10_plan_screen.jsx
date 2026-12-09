@@ -58,6 +58,7 @@ function PlanScreen() {
         <div className="tile" style={{ padding: "4px 16px" }}>
           <Rule i="↑" t="Progression" d="Top of the range on every set → up a step. 2+ sets below → down. Last set Easy → bigger jump · Grinder → hold." />
           <Rule i="🎯" t="Effort" d="Compounds 1–2 reps left · isolation 0–1 · clean reps only" />
+          <Rule i="🔥" t="Warm up" d="5 min easy treadmill, then the 🔥 sets on the first exercise for each muscle · 45 s between, 90 s before set 1" />
           <Rule i="⏱" t="Rest" d="Compounds 2–3 min · isolation 60–90 s" />
           <Rule i="½" c="var(--lo)" t={"Deload · week " + (ph.deload.length ? ph.deload.join(" + ") : "—")} d="Half the sets, same weights. Early if 2 of: lifts ↓ · joints ache · under 6 h sleep" />
         </div>
