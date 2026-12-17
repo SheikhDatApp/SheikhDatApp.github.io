@@ -248,7 +248,13 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
                         const patch = { done: !on };
                         if (!on) { if (!bw && st.w == null && target != null) patch.w = target; if (st.r == null) patch.r = rmin; }
                         A.setSet(ex.id, nS, si, patch);
-                        if (!on) A.startRest(restSeconds(ex.rest), ex.n);
+                        if (!on) {
+                          // last set of this exercise → rest for the NEXT exercise (shorter if it starts with warm-ups)
+                          const doneN = Array.from({ length: nS }, (_, k) => k === si || !!((todaySets || [])[k] || {}).done).filter(Boolean).length;
+                          const nx = doneN >= nS ? exList[ei + 1] : null;
+                          if (nx) A.startRest(nx.wu ? 60 : restSeconds(nx.rest), "next · " + nx.n);
+                          else A.startRest(restSeconds(ex.rest), ex.n);
+                        }
                       }}>✓</button>
                     </div>
                   );

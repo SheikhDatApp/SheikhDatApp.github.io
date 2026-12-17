@@ -7,7 +7,7 @@ const CSS = `
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--bg)}
 body{font-family:Inter,system-ui,sans-serif;color:var(--tx)}
-.app{min-height:100vh;background:var(--bg);padding-bottom:84px}
+.app{min-height:100vh;background:var(--bg);padding-bottom:calc(84px + env(safe-area-inset-bottom))}.app.hasrest{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .gate{min-height:100vh;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;color:var(--tx);font-family:Inter,system-ui,sans-serif}
 .logo{font-family:'Bebas Neue',sans-serif;letter-spacing:3px;font-size:36px;color:var(--acc)}.logo.sm{font-size:22px}
 .top{position:sticky;top:0;z-index:20;background:rgba(10,12,16,.92);backdrop-filter:blur(10px)}
@@ -99,7 +99,7 @@ button.chip,a.chip{cursor:pointer}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:40}
 .sheetin{background:var(--card);border-top-left-radius:22px;border-top-right-radius:22px;width:100%;max-width:480px;margin:0 auto;padding:10px 18px 34px;max-height:88vh;overflow:auto}
 .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
-.rest{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:30;display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:99px;padding:8px 10px 8px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+.rest{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:99px;padding:8px 10px 8px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
 .rest.done{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card2))}
 .rest b{font-size:20px;min-width:52px}.rest .rn{font-size:11px;color:var(--mu);max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rest button{all:unset;cursor:pointer;font-size:12px;font-weight:700;color:var(--mu);padding:6px 9px;border-radius:99px;background:var(--card)}

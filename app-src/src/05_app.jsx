@@ -287,7 +287,7 @@ function App() {
 
   return (
     <Ctx.Provider value={A}>
-      <div className="app" style={{ "--acc": ph.color }}>
+      <div className={"app" + (rest ? " hasrest" : "")} style={{ "--acc": ph.color }}>
         <style>{CSS}</style>
         <header className="top">
           <div className="topin">
