@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Supabase Edge Function "notify" — sends Recomp push notifications.
+// v3: one merged Saturday alert, smarter text, failures reported to the app.
 // v2: reads only the small summary the app keeps on the subscription (not your whole log).
 // Called by pg_cron (see setup.sql): {"mode":"rest"} every 5 s when a rest timer is due, {"mode":"reminders"} every minute.
 // Secrets (Edge Functions → Secrets): VAPID_PUBLIC, VAPID_PRIVATE, CRON_KEY. Turn OFF "Verify JWT" for this function.
@@ -30,30 +31,45 @@ function plan(sub, now, payload) {
   const st = (M.status && M.status[day]) || (payload ? statusFromPayload(payload, day) : {});
   const sent = sub.sent || {}, out = [];
   if (since >= 15 && since < 180) { // wake + 15 min (catch-up window up to 3 h)
-    if (N.weigh !== false && !st.w && sent.weigh !== day)
-      out.push({ key: "weigh", go: "weight", title: "⚖️ Weigh-in", body: "After the toilet, before food or water. Log last night's sleep too." });
+    const needW = N.weigh !== false && !st.w && sent.weigh !== day;
+    let tape = null; // Saturday: waist (or the full monthly check)
     if (isSat(day) && N.waist !== false && sent.waist !== day) {
-      const monthly = (M.monthly || []).includes(day);
-      if (monthly) { if (!st.ar) out.push({ key: "waist", go: "waist", title: "📸 Monthly check", body: "Waist, arms, thighs and photos. Same light, same spot. 2 minutes." }); }
-      else if (!st.wa) out.push({ key: "waist", go: "weight", title: "📏 Waist day", body: "Tape at the belly button, relaxed, right after the weigh-in." });
+      if ((M.monthly || []).includes(day)) { if (!st.ar) tape = "monthly"; }
+      else if (!st.wa) tape = "waist";
     }
+    const sleepTip = st.z ? "" : " Log last night's sleep too.";
+    if (tape === "monthly") // one alert for everything on check day
+      out.push({ keys: needW ? ["weigh", "waist"] : ["waist"], go: "waist", title: "📸 Monthly check", body: (needW ? "Weigh-in, then waist" : "Waist") + ", arms, thighs and photos. Same light, same spot." + sleepTip });
+    else if (tape === "waist" && needW)
+      out.push({ keys: ["weigh", "waist"], go: "weight", title: "⚖️ Weigh-in + 📏 waist", body: "After the toilet, before food or water. Then tape at the belly button, relaxed." + sleepTip });
+    else if (tape === "waist")
+      out.push({ keys: ["waist"], go: "weight", title: "📏 Waist day", body: "Tape at the belly button, relaxed." });
+    else if (needW)
+      out.push({ keys: ["weigh"], go: "weight", title: "⚖️ Weigh-in", body: "After the toilet, before food or water." + sleepTip });
   }
   if (since >= 900 && since < 960 && N.log !== false && sent.log !== day) { // bed − 1 h (bed = wake + 16 h)
     const miss = [["k", "calories"], ["p", "protein"], ["s", "steps"], ["z", "sleep"]].filter(([k]) => !st[k]).map(([, n]) => n);
-    if (miss.length) out.push({ key: "log", go: "weight", title: "📝 Today isn't logged yet", body: `Missing: ${miss.join(", ")}. A rough guess beats a blank day.` });
+    if (miss.length) out.push({ keys: ["log"], go: "weight", title: "📝 Today isn't logged yet", body: `Missing: ${miss.join(", ")}. A rough guess beats a blank day.` });
   }
   return { day, out };
 }
 
 // ---- request handler (sb = service-role client, wp = web-push) ----
 function makeHandler(sb, wp, cronKey) {
+  // returns true when Apple accepted it; otherwise remembers the failure on the subscription (shown in the app)
   const send = async (row, msg) => {
-    try { await wp.sendNotification(row.sub, JSON.stringify(msg), { TTL: 600, urgency: "high" }); return true; }
+    try { await wp.sendNotification(row.sub, JSON.stringify(msg), { TTL: 600, urgency: "high" }); if (row.sent && row.sent._err) await setErr(row, null); return true; }
     catch (e) {
-      if (e && (e.statusCode === 404 || e.statusCode === 410)) await sb.from("push_subs").delete().eq("endpoint", row.endpoint); // phone unsubscribed
-      console.error("push failed", e && e.statusCode, e && e.body);
+      const code = e && e.statusCode;
+      if (code === 404 || code === 410) await sb.from("push_subs").delete().eq("endpoint", row.endpoint); // phone unsubscribed → app renews on next open
+      else await setErr(row, { code: code || "error", at: new Date().toISOString() });
+      console.error("push failed", code, e && e.body);
       return false;
     }
+  };
+  const setErr = async (row, err) => {
+    const sent = { ...(row.sent || {}) }; if (err) sent._err = err; else delete sent._err;
+    row.sent = sent; await sb.from("push_subs").update({ sent }).eq("endpoint", row.endpoint);
   };
   return async req => {
     if (req.headers.get("x-cron-key") !== cronKey) return new Response("unauthorized", { status: 401 });
@@ -83,9 +99,10 @@ function makeHandler(sb, wp, cronKey) {
         }
         const { day, out } = plan(s, new Date(), payload);
         if (!out.length) continue;
-        const sent = { ...(s.sent || {}) };
-        for (const m of out) if (await send(s, { title: m.title, body: m.body, tag: m.key, go: m.go })) { sent[m.key] = day; n++; }
-        await sb.from("push_subs").update({ sent }).eq("endpoint", s.endpoint);
+        for (const m of out) if (await send(s, { title: m.title, body: m.body, tag: m.keys[0], go: m.go })) {
+          s.sent = { ...(s.sent || {}) }; for (const k of m.keys) s.sent[k] = day; n++;
+          await sb.from("push_subs").update({ sent: s.sent }).eq("endpoint", s.endpoint);
+        }
       }
       return Response.json({ reminders: n });
     }

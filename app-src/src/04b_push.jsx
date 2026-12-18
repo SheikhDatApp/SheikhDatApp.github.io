@@ -47,8 +47,9 @@ async function refreshSub(meta, check) {
   if (sub && check && window._sb) {
     let saved = null; try { saved = localStorage.getItem("recomp:pushEP"); } catch (e) {}
     if (saved === sub.endpoint) {
-      const { data, error } = await window._sb.from("push_subs").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle();
+      const { data, error } = await window._sb.from("push_subs").select("endpoint,sent").eq("endpoint", sub.endpoint).maybeSingle();
       if (!error && !data) { try { await sub.unsubscribe(); } catch (e) {} sub = null; } // server dropped it → renew
+      window._pushFail = data && data.sent && data.sent._err || null; // last alert Apple rejected (cleared on the next success)
     }
   }
   if (!sub) { try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(PUSH_PUB) }); } catch (e) { console.warn("resubscribe", e); return "off"; } }

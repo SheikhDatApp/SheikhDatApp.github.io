@@ -1492,13 +1492,14 @@ async function refreshSub(meta, check) {
       const {
         data,
         error
-      } = await window._sb.from("push_subs").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle();
+      } = await window._sb.from("push_subs").select("endpoint,sent").eq("endpoint", sub.endpoint).maybeSingle();
       if (!error && !data) {
         try {
           await sub.unsubscribe();
         } catch (e) {}
         sub = null;
       }
+      window._pushFail = data && data.sent && data.sent._err || null;
     }
   }
   if (!sub) {
@@ -1968,17 +1969,47 @@ function App() {
   useEffect(() => {
     swReady();
   }, []);
+  const [pushFail, setPushFail] = useState(null);
   useEffect(() => {
     if (!user) return;
     pushStatus().then(st => {
-      if (st === "on" || st === "off" && pushSupported() && Notification.permission === "granted") refreshSub(pushMeta, true).then(r => setPushSt(r || st));else setPushSt(st);
+      if (st === "on" || st === "off" && pushSupported() && Notification.permission === "granted") refreshSub(pushMeta, true).then(r => {
+        setPushSt(r || st);
+        setPushFail(window._pushFail || null);
+      });else setPushSt(st);
     });
   }, [user && user.id]);
+  const metaRef = useRef(pushMeta);
+  metaRef.current = pushMeta;
+  const restRef = useRef(rest);
+  restRef.current = rest;
+  const sentKey = useRef("");
+  const flushMeta = () => {
+    if (!PUSH.on) return;
+    const k = JSON.stringify(metaRef.current);
+    if (k === sentKey.current) return;
+    sentKey.current = k;
+    refreshSub(metaRef.current, false);
+  };
   useEffect(() => {
     if (!user || pushSt !== "on") return;
-    const t = setTimeout(() => refreshSub(pushMeta, false), 1500);
+    const t = setTimeout(flushMeta, 300);
     return () => clearTimeout(t);
   }, [pushMetaKey, pushSt]);
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState !== "hidden") return;
+      flushMeta();
+      const r = restRef.current;
+      if (r && r.body && r.end > Date.now()) pushRest(r);
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
+    };
+  }, []);
   const goTo = g => {
     if (!g) return;
     setView("today");
@@ -2245,6 +2276,7 @@ function App() {
   const A = {
     pushSt,
     pushMsg,
+    pushFail,
     turnPushOn,
     turnPushOff,
     testPush,
@@ -6199,7 +6231,25 @@ function SettingsSheet() {
         color: st === "on" ? "var(--ok)" : st === "off" || st === "error" ? "var(--acc)" : "var(--mu)",
         fontWeight: 600
       }
-    }, st === "off" ? "Turn on" : msg)), A.pushMsg && React.createElement("div", {
+    }, st === "off" ? "Turn on" : msg)), st === "on" && A.pushFail && !A.pushMsg && React.createElement("div", {
+      className: "sed"
+    }, React.createElement("div", {
+      className: "snote",
+      style: {
+        color: "var(--lo)"
+      }
+    }, "⚠️ Last alert failed (", (() => {
+      try {
+        return new Date(A.pushFail.at).toLocaleString("en-GB", {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+      } catch (e) {
+        return "";
+      }
+    })(), "). Tap Send a test — if that fails too, turn off and on again.")), A.pushMsg && React.createElement("div", {
       className: "sed"
     }, React.createElement("div", {
       className: "snote",

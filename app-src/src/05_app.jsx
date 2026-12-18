@@ -190,12 +190,27 @@ function App() {
   const pushMetaKey = JSON.stringify(pushMeta);
   useEffect(() => { swReady(); }, []);
   // on open: check / renew the subscription (also re-subscribes silently if notifications are allowed)
+  const [pushFail, setPushFail] = useState(null);
   useEffect(() => { if (!user) return; pushStatus().then(st => {
-    if (st === "on" || (st === "off" && pushSupported() && Notification.permission === "granted")) refreshSub(pushMeta, true).then(r => setPushSt(r || st));
+    if (st === "on" || (st === "off" && pushSupported() && Notification.permission === "granted")) refreshSub(pushMeta, true).then(r => { setPushSt(r || st); setPushFail(window._pushFail || null); });
     else setPushSt(st);
   }); }, [user && user.id]);
-  // after you log something, send the small status update (debounced)
-  useEffect(() => { if (!user || pushSt !== "on") return; const t = setTimeout(() => refreshSub(pushMeta, false), 1500); return () => clearTimeout(t); }, [pushMetaKey, pushSt]);
+  // after you log something, send the small status update right away (short debounce for fast typing)
+  const metaRef = useRef(pushMeta); metaRef.current = pushMeta;
+  const restRef = useRef(rest); restRef.current = rest;
+  const sentKey = useRef("");
+  const flushMeta = () => { if (!PUSH.on) return; const k = JSON.stringify(metaRef.current); if (k === sentKey.current) return; sentKey.current = k; refreshSub(metaRef.current, false); };
+  useEffect(() => { if (!user || pushSt !== "on") return; const t = setTimeout(flushMeta, 300); return () => clearTimeout(t); }, [pushMetaKey, pushSt]);
+  // app going to the background: send any pending status now, and make sure a running rest still has its lock-screen alert
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState !== "hidden") return;
+      flushMeta();
+      const r = restRef.current; if (r && r.body && r.end > Date.now()) pushRest(r);
+    };
+    document.addEventListener("visibilitychange", onHide); window.addEventListener("pagehide", onHide);
+    return () => { document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", onHide); };
+  }, []);
   // tapping a notification opens the right place
   const goTo = g => { if (!g) return; setView("today"); setSelDate(null); window.scrollTo(0, 0);
     setTimeout(() => { const el = document.querySelector('[data-go="' + g + '"]') || document.querySelector('[data-go="weight"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 350); };
@@ -275,7 +290,7 @@ function App() {
   const setPin = (id, w) => apply(d => { const cur = d.settings || {}; const pins = { ...(cur.pins || {}) }; pins[id] = w == null ? { w: null, date: riyadhDateStr() } : { w, date: riyadhDateStr() }; return putSettings(d, { ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}), pins, planV: PLAN_V }); });
   const saveSettings = patch => apply(d => { const cur = d.settings || {}; return putSettings(d, { ...migrateSettings({ ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}) }), ...patch, planV: PLAN_V }); });
 
-  const A = { pushSt, pushMsg, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, setEffort, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
+  const A = { pushSt, pushMsg, pushFail, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, setEffort, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
     saveSettings,
     syncState, lastSync, user, handleSignOut, tick };
 
