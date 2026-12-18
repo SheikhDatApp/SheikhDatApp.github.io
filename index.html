@@ -1156,6 +1156,17 @@ function tidy(doc) {
         };
         delete d.walks;
       }
+      if (d.warm) {
+        const W = {};
+        Object.keys(d.warm).forEach(id => {
+          const sets = (d.warm[id] || []).filter(x => x && (x.done || x.w != null || x.r != null));
+          if (sets.length) W[id] = sets;
+        });
+        d = {
+          ...d
+        };
+        if (Object.keys(W).length) d.warm = W;else delete d.warm;
+      }
       if (Object.keys(d).every(k => k === "_t")) {
         delete D[date];
         return;
@@ -1429,6 +1440,25 @@ const b64u = s => {
   return Uint8Array.from(r, c => c.charCodeAt(0));
 };
 let _swReg = null;
+function keepalivePost(table, body, conflict) {
+  try {
+    if (!window._pushTok || typeof SUPABASE_URL === "undefined") return false;
+    fetch(SUPABASE_URL + "/rest/v1/" + table + "?on_conflict=" + conflict, {
+      method: "POST",
+      keepalive: true,
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: "Bearer " + window._pushTok,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal"
+      },
+      body: JSON.stringify(body)
+    }).catch(() => {});
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
 const swReady = () => {
   if (!("serviceWorker" in navigator)) return Promise.resolve(null);
   if (!_swReg) _swReg = navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).catch(() => null);
@@ -1464,6 +1494,7 @@ async function saveSub(sub, meta) {
   try {
     localStorage.setItem("recomp:pushEP", sub.endpoint);
   } catch (e) {}
+  window._pushSub = sub.toJSON();
   return "on";
 }
 async function enablePush(meta) {
@@ -1528,9 +1559,9 @@ async function disablePush() {
   return "off";
 }
 function pushRest(r) {
-  if (!PUSH.on || !PUSH.rest || !window._sb || !window._SB_ROW_ID) return;
+  if (!PUSH.on || !PUSH.rest || !window._sb || !window._SB_ROW_ID) return null;
   const q = window._sb.from("rest_timers");
-  (r && r.body ? q.upsert({
+  return (r && r.body ? q.upsert({
     user_id: window._SB_ROW_ID,
     due_at: new Date(r.end - 3000).toISOString(),
     title: "🧠 Enough Brain Rot",
@@ -1539,7 +1570,28 @@ function pushRest(r) {
     error
   }) => {
     if (error) console.warn("rest_timers", error.message);
-  });
+    return !error;
+  }, () => false);
+}
+function pushRestKeepalive(r) {
+  if (!PUSH.on || !PUSH.rest || !window._SB_ROW_ID || !r || !r.body) return;
+  keepalivePost("rest_timers", {
+    user_id: window._SB_ROW_ID,
+    due_at: new Date(r.end - 3000).toISOString(),
+    title: "🧠 Enough Brain Rot",
+    body: r.body
+  }, "user_id");
+}
+function saveMetaKeepalive(meta) {
+  if (!PUSH.on || !window._pushSub || !window._SB_ROW_ID) return false;
+  return keepalivePost("push_subs", {
+    endpoint: window._pushSub.endpoint,
+    user_id: window._SB_ROW_ID,
+    sub: window._pushSub,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Riyadh",
+    meta,
+    updated_at: new Date().toISOString()
+  }, "endpoint");
 }
 function App() {
   const [tick, setTick] = useState(0);
@@ -1561,12 +1613,26 @@ function App() {
       return null;
     }
   });
+  const [restPush, setRestPush] = useState(null);
+  const schedule = r => {
+    const p = pushRest(r);
+    if (!p) {
+      setRestPush(null);
+      return;
+    }
+    if (!r || !r.body) {
+      setRestPush(null);
+      return;
+    }
+    setRestPush("pending");
+    p.then(ok => setRestPush(cur => cur === null ? null : ok ? "set" : "fail"));
+  };
   const setRest = r => {
     setRestRaw(r);
     try {
       r ? localStorage.setItem("recomp:rest", JSON.stringify(r)) : localStorage.removeItem("recomp:rest");
     } catch (e) {}
-    pushRest(r);
+    schedule(r);
   };
   const startRest = (sec, name, body) => {
     unlockBeep();
@@ -1625,6 +1691,7 @@ function App() {
       data
     }) => {
       const u = data && data.session ? data.session.user : null;
+      window._pushTok = data && data.session ? data.session.access_token : null;
       setUser(u);
       if (u) window._SB_ROW_ID = u.id;
       setAuthChecked(true);
@@ -1636,6 +1703,7 @@ function App() {
       const u = session ? session.user : null;
       setUser(u);
       if (u) window._SB_ROW_ID = u.id;
+      window._pushTok = session ? session.access_token : null;
     });
     return () => {
       try {
@@ -1728,6 +1796,31 @@ function App() {
     setD(doc);
     saveLocal(doc);
   };
+  const dirty = useRef((() => {
+    try {
+      return localStorage.getItem("recomp:dirty") === "1";
+    } catch (e) {
+      return true;
+    }
+  })());
+  const setDirty = v => {
+    dirty.current = v;
+    try {
+      v ? localStorage.setItem("recomp:dirty", "1") : localStorage.removeItem("recomp:dirty");
+    } catch (e) {}
+  };
+  const lastWrite = () => {
+    try {
+      return localStorage.getItem("recomp:lastWrite");
+    } catch (e) {
+      return null;
+    }
+  };
+  const setLastWrite = v => {
+    try {
+      v ? localStorage.setItem("recomp:lastWrite", v) : localStorage.removeItem("recomp:lastWrite");
+    } catch (e) {}
+  };
   const sync = async () => {
     if (!window._sb || !window._SB_ROW_ID) return;
     if (busy.current) {
@@ -1738,6 +1831,37 @@ function App() {
     busy.current = true;
     setSyncState("syncing");
     try {
+      const lw = lastWrite();
+      if (lw) {
+        const {
+          data: h,
+          error: he
+        } = await window._sb.from("logs").select("updated_at").eq("user_id", window._SB_ROW_ID).maybeSingle();
+        if (!he && h && h.updated_at === lw) {
+          if (!dirty.current) {
+            setSyncState("synced");
+            setLastSync(new Date());
+            busy.current = false;
+            return;
+          }
+          const doc = Dref.current;
+          const {
+            data: u,
+            error: ue
+          } = await window._sb.from("logs").update({
+            payload: doc,
+            updated_at: new Date().toISOString()
+          }).eq("user_id", window._SB_ROW_ID).eq("updated_at", lw).select("updated_at");
+          if (!ue && u && u.length) {
+            setLastWrite(u[0].updated_at);
+            if (Dref.current === doc) setDirty(false);
+            setSyncState("synced");
+            setLastSync(new Date());
+            busy.current = false;
+            return;
+          }
+        }
+      }
       const {
         data,
         error
@@ -1750,14 +1874,17 @@ function App() {
       clearOldLocal();
       if (!cloudRaw || JSON.stringify(cloudRaw) !== JSON.stringify(merged)) {
         const {
+          data: w,
           error: e2
         } = await window._sb.from("logs").upsert({
           user_id: window._SB_ROW_ID,
           payload: merged,
           updated_at: new Date().toISOString()
-        });
+        }).select("updated_at");
         if (e2) throw e2;
-      }
+        setLastWrite(w && w[0] ? w[0].updated_at : null);
+      } else setLastWrite(data ? data.updated_at : null);
+      if (Dref.current === merged) setDirty(false);
       setSyncState("synced");
       setLastSync(new Date());
     } catch (e) {
@@ -1770,13 +1897,18 @@ function App() {
   }, [user]);
   useEffect(() => {
     const onVis = () => {
-      if (document.visibilityState === "visible" && user) sync();
+      if (!user) return;
+      if (document.visibilityState === "visible") sync();else if (dirty.current) {
+        clearTimeout(timer.current);
+        sync();
+      }
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [user]);
   const apply = fn => {
     commit(fn(Dref.current));
+    setDirty(true);
     if (window._sb && user) {
       clearTimeout(timer.current);
       timer.current = setTimeout(sync, 800);
@@ -1999,9 +2131,10 @@ function App() {
   useEffect(() => {
     const onHide = () => {
       if (document.visibilityState !== "hidden") return;
-      flushMeta();
+      const k = JSON.stringify(metaRef.current);
+      if (k !== sentKey.current && saveMetaKeepalive(metaRef.current)) sentKey.current = k;else flushMeta();
       const r = restRef.current;
-      if (r && r.body && r.end > Date.now()) pushRest(r);
+      if (r && r.body && r.end > Date.now()) pushRestKeepalive(r);
     };
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", onHide);
@@ -2010,6 +2143,19 @@ function App() {
       window.removeEventListener("pagehide", onHide);
     };
   }, []);
+  useEffect(() => {
+    if (restPush !== "fail" || !rest || !rest.body) return;
+    const retry = () => {
+      const r = restRef.current;
+      if (r && r.body && r.end - 3000 > Date.now()) schedule(r);
+    };
+    const t = setInterval(retry, 8000);
+    window.addEventListener("online", retry);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("online", retry);
+    };
+  }, [restPush, rest && rest.end]);
   const goTo = g => {
     if (!g) return;
     setView("today");
@@ -2274,6 +2420,7 @@ function App() {
     });
   });
   const A = {
+    restPush,
     pushSt,
     pushMsg,
     pushFail,
@@ -3108,7 +3255,11 @@ function RestTimer() {
     }
   }, left <= 0 ? "Go" : mm + ":" + ss), React.createElement("div", {
     className: "rn"
-  }, left <= 0 ? "next set" : "rest · " + r.name)), left > 0 && React.createElement("button", {
+  }, left <= 0 ? "next set" : "rest · " + r.name, left > 0 && A.restPush === "set" && React.createElement("span", {
+    title: "Lock-screen alert set"
+  }, " 🔔"), left > 0 && A.restPush === "fail" && React.createElement("span", {
+    title: "No signal: alert not set yet, retrying"
+  }, " 🔕"))), left > 0 && React.createElement("button", {
     onClick: () => A.setRest({
       ...r,
       end: r.end - 15000

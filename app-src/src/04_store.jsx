@@ -92,6 +92,10 @@ function tidy(doc) {
         d = { ...d }; if (Object.keys(L).length) d.lifts = L; else delete d.lifts;
       }
       if (d.walks && !d.walks.length) { d = { ...d }; delete d.walks; }
+      if (d.warm) { // warm-up rows left empty
+        const W = {}; Object.keys(d.warm).forEach(id => { const sets = (d.warm[id] || []).filter(x => x && (x.done || x.w != null || x.r != null)); if (sets.length) W[id] = sets; });
+        d = { ...d }; if (Object.keys(W).length) d.warm = W; else delete d.warm;
+      }
       if (Object.keys(d).every(k => k === "_t")) { delete D[date]; return; }
     }
     D[date] = d;

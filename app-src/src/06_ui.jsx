@@ -250,7 +250,7 @@ function RestTimer() {
   const t = Math.abs(left), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, "0");
   return (
     <div className={"rest" + (left <= 0 ? " done" : "")}>
-      <div><b style={{ color: left <= 0 ? "var(--ok)" : "var(--tx)" }}>{left <= 0 ? "Go" : mm + ":" + ss}</b><div className="rn">{left <= 0 ? "next set" : "rest · " + r.name}</div></div>
+      <div><b style={{ color: left <= 0 ? "var(--ok)" : "var(--tx)" }}>{left <= 0 ? "Go" : mm + ":" + ss}</b><div className="rn">{left <= 0 ? "next set" : "rest · " + r.name}{left > 0 && A.restPush === "set" && <span title="Lock-screen alert set"> 🔔</span>}{left > 0 && A.restPush === "fail" && <span title="No signal: alert not set yet, retrying"> 🔕</span>}</div></div>
       {left > 0 && <button onClick={() => A.setRest({ ...r, end: r.end - 15000 })}>−15</button>}
       {left > 0 && <button onClick={() => A.setRest({ ...r, end: r.end + 15000 })}>+15</button>}
       <button onClick={() => A.setRest(null)}>✕</button>

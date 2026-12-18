@@ -13,7 +13,10 @@ function App() {
   const [planSheet, setPlanSheet] = useState(false);
   // rest timer: stored as an end time so it survives switching apps
   const [rest, setRestRaw] = useState(() => { try { const r = JSON.parse(localStorage.getItem("recomp:rest") || "null"); return r && r.end > Date.now() - 60000 ? r : null; } catch (e) { return null; } });
-  const setRest = r => { setRestRaw(r); try { r ? localStorage.setItem("recomp:rest", JSON.stringify(r)) : localStorage.removeItem("recomp:rest"); } catch (e) {} pushRest(r); };
+  // restPush: "set" = lock-screen alert scheduled (🔔), "fail" = couldn't reach the server (🔕, retried), null = no alert for this rest
+  const [restPush, setRestPush] = useState(null);
+  const schedule = r => { const p = pushRest(r); if (!p) { setRestPush(null); return; } if (!r || !r.body) { setRestPush(null); return; } setRestPush("pending"); p.then(ok => setRestPush(cur => (cur === null ? null : ok ? "set" : "fail"))); };
+  const setRest = r => { setRestRaw(r); try { r ? localStorage.setItem("recomp:rest", JSON.stringify(r)) : localStorage.removeItem("recomp:rest"); } catch (e) {} schedule(r); };
   // body = the lock-screen text when the rest ends (no body → no push)
   const startRest = (sec, name, body) => { unlockBeep(); setRest({ end: Date.now() + sec * 1000, total: sec, name, body }); };
   const [selDate, setSelDate] = useState(null);
@@ -44,11 +47,13 @@ function App() {
     if (!window._sb) { setAuthChecked(true); return; }
     window._sb.auth.getSession().then(({ data }) => {
       const u = data && data.session ? data.session.user : null;
+      window._pushTok = data && data.session ? data.session.access_token : null;
       setUser(u); if (u) window._SB_ROW_ID = u.id; setAuthChecked(true);
     });
     const { data: sub } = window._sb.auth.onAuthStateChange((_e, session) => {
       if (_e === "PASSWORD_RECOVERY") setRecovery(true);
       const u = session ? session.user : null; setUser(u); if (u) window._SB_ROW_ID = u.id;
+      window._pushTok = session ? session.access_token : null;
     });
     return () => { try { sub.subscription.unsubscribe(); } catch (e) {} };
   }, []);
@@ -90,11 +95,30 @@ function App() {
   const timer = useRef(null);
   const busy = useRef(false);
   const commit = doc => { Dref.current = doc; setD(doc); saveLocal(doc); };
+  // dirty = this phone has edits the cloud hasn't got yet (survives closing the app)
+  const dirty = useRef((() => { try { return localStorage.getItem("recomp:dirty") === "1"; } catch (e) { return true; } })());
+  const setDirty = v => { dirty.current = v; try { v ? localStorage.setItem("recomp:dirty", "1") : localStorage.removeItem("recomp:dirty"); } catch (e) {} };
+  const lastWrite = () => { try { return localStorage.getItem("recomp:lastWrite"); } catch (e) { return null; } };
+  const setLastWrite = v => { try { v ? localStorage.setItem("recomp:lastWrite", v) : localStorage.removeItem("recomp:lastWrite"); } catch (e) {} };
   const sync = async () => {
     if (!window._sb || !window._SB_ROW_ID) return;
     if (busy.current) { clearTimeout(timer.current); timer.current = setTimeout(sync, 600); return; }
     busy.current = true; setSyncState("syncing");
     try {
+      // Fast path: ask only "when was the cloud copy last written?" (a few bytes).
+      // If it's still our own last write, nothing changed elsewhere → no need to download the whole log.
+      const lw = lastWrite();
+      if (lw) {
+        const { data: h, error: he } = await window._sb.from("logs").select("updated_at").eq("user_id", window._SB_ROW_ID).maybeSingle();
+        if (!he && h && h.updated_at === lw) {
+          if (!dirty.current) { setSyncState("synced"); setLastSync(new Date()); busy.current = false; return; }
+          // write only if the cloud is still exactly our last write (another device can't be overwritten)
+          const doc = Dref.current;
+          const { data: u, error: ue } = await window._sb.from("logs").update({ payload: doc, updated_at: new Date().toISOString() }).eq("user_id", window._SB_ROW_ID).eq("updated_at", lw).select("updated_at");
+          if (!ue && u && u.length) { setLastWrite(u[0].updated_at); if (Dref.current === doc) setDirty(false); setSyncState("synced"); setLastSync(new Date()); busy.current = false; return; }
+        }
+      }
+      // Full path (first sync on this phone, or the cloud changed elsewhere): download, merge, upload
       const { data, error } = await window._sb.from("logs").select("payload,updated_at").eq("user_id", window._SB_ROW_ID).maybeSingle();
       if (error) throw error;
       const cloudRaw = data && data.payload;
@@ -102,22 +126,25 @@ function App() {
       const merged = mergeDocs(Dref.current, cloud);
       commit(merged); clearOldLocal();
       if (!cloudRaw || JSON.stringify(cloudRaw) !== JSON.stringify(merged)) {
-        const { error: e2 } = await window._sb.from("logs").upsert({ user_id: window._SB_ROW_ID, payload: merged, updated_at: new Date().toISOString() });
+        const { data: w, error: e2 } = await window._sb.from("logs").upsert({ user_id: window._SB_ROW_ID, payload: merged, updated_at: new Date().toISOString() }).select("updated_at");
         if (e2) throw e2;
-      }
+        setLastWrite(w && w[0] ? w[0].updated_at : null);
+      } else setLastWrite(data ? data.updated_at : null);
+      if (Dref.current === merged) setDirty(false);
       setSyncState("synced"); setLastSync(new Date());
     } catch (e) { setSyncState("error"); }
     busy.current = false;
   };
   useEffect(() => { if (user) sync(); }, [user]);
   useEffect(() => {
-    const onVis = () => { if (document.visibilityState === "visible" && user) sync(); };
+    // visible → catch up; hidden → push pending edits now instead of waiting
+    const onVis = () => { if (!user) return; if (document.visibilityState === "visible") sync(); else if (dirty.current) { clearTimeout(timer.current); sync(); } };
     document.addEventListener("visibilitychange", onVis); return () => document.removeEventListener("visibilitychange", onVis);
   }, [user]);
 
   // ---- store update: every edit saves locally, then syncs after a short pause ----
   const apply = fn => {
-    commit(fn(Dref.current));
+    commit(fn(Dref.current)); setDirty(true);
     if (window._sb && user) { clearTimeout(timer.current); timer.current = setTimeout(sync, 800); }
   };
 
@@ -205,12 +232,19 @@ function App() {
   useEffect(() => {
     const onHide = () => {
       if (document.visibilityState !== "hidden") return;
-      flushMeta();
-      const r = restRef.current; if (r && r.body && r.end > Date.now()) pushRest(r);
+      const k = JSON.stringify(metaRef.current); if (k !== sentKey.current && saveMetaKeepalive(metaRef.current)) sentKey.current = k; else flushMeta();
+      const r = restRef.current; if (r && r.body && r.end > Date.now()) pushRestKeepalive(r);
     };
     document.addEventListener("visibilitychange", onHide); window.addEventListener("pagehide", onHide);
     return () => { document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", onHide); };
   }, []);
+  // rest alert couldn't be scheduled (no signal): retry every 8 s and when the phone comes back online
+  useEffect(() => {
+    if (restPush !== "fail" || !rest || !rest.body) return;
+    const retry = () => { const r = restRef.current; if (r && r.body && r.end - 3000 > Date.now()) schedule(r); };
+    const t = setInterval(retry, 8000); window.addEventListener("online", retry);
+    return () => { clearInterval(t); window.removeEventListener("online", retry); };
+  }, [restPush, rest && rest.end]);
   // tapping a notification opens the right place
   const goTo = g => { if (!g) return; setView("today"); setSelDate(null); window.scrollTo(0, 0);
     setTimeout(() => { const el = document.querySelector('[data-go="' + g + '"]') || document.querySelector('[data-go="weight"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 350); };
@@ -290,7 +324,7 @@ function App() {
   const setPin = (id, w) => apply(d => { const cur = d.settings || {}; const pins = { ...(cur.pins || {}) }; pins[id] = w == null ? { w: null, date: riyadhDateStr() } : { w, date: riyadhDateStr() }; return putSettings(d, { ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}), pins, planV: PLAN_V }); });
   const saveSettings = patch => apply(d => { const cur = d.settings || {}; return putSettings(d, { ...migrateSettings({ ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}) }), ...patch, planV: PLAN_V }); });
 
-  const A = { pushSt, pushMsg, pushFail, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, setEffort, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
+  const A = { restPush, pushSt, pushMsg, pushFail, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, setEffort, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
     saveSettings,
     syncState, lastSync, user, handleSignOut, tick };
 
