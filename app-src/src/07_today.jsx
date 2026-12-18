@@ -140,6 +140,7 @@ function TodayScreen() {
 
       {/* daily tiles */}
       {!preview && <>
+        <div data-go="weight" />
         <Lbl right={`${doneCount}/${todos.length}`}>DAILY</Lbl>
         <div className="g2">
           <Tile label="Weight" ok={t("w").done}><Num bare value={todayW} onChange={v => A.setDaily("weight", v)} placeholder="— kg" /></Tile>
@@ -151,7 +152,7 @@ function TodayScreen() {
             ? <Tile label="Waist" ok={t("m").done} sub="Saturday"><Num bare value={waistToday} onChange={v => A.setWaistOn(ld, v)} placeholder="— cm" /></Tile>
             : <div className="tile" style={{ display: "flex", alignItems: "center", justifyContent: "center", color: dl.note ? "var(--acc)" : "var(--dim)", fontSize: 13, cursor: "pointer" }} onClick={() => setShowNote(!showNote)}>{dl.note ? "✎ comment" : "＋ comment"}</div>}
         </div>
-        {monthly && <div className="tile monthly">
+        {monthly && <div className="tile monthly" data-go="waist">
           <div className="tt">📸 Monthly check <span className="dim">every 4 weeks</span></div>
           <label className="mchk"><input type="checkbox" checked={!!mToday.photos} onChange={e => A.setMonthly(ld, { photos: e.target.checked || undefined })} /><span>Photos · front, side, back</span></label>
           <div className="mrow2"><span>💪 Arm</span><Num value={mToday.rarm} onChange={v => A.setMonthly(ld, { rarm: v, larm: v })} placeholder="cm" small /></div>
@@ -182,6 +183,7 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
   const togglePanel = (id, p) => setPanel(x => ({ ...x, [id]: x[id] === p ? null : p }));
   return (
     <>
+      <div data-go="workout" />
       <Lbl right={`${exList.length} exercises${isDeload ? " · ½ sets" : ""}`}>WORKOUT</Lbl>
       {exList.map((ex, ei) => {
         const nS = A.setsFor(ex);

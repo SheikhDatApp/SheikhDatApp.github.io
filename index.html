@@ -1461,6 +1461,9 @@ async function saveSub(sub, meta) {
     window._pushErr = error.message;
     return "error";
   }
+  try {
+    localStorage.setItem("recomp:pushEP", sub.endpoint);
+  } catch (e) {}
   return "on";
 }
 async function enablePush(meta) {
@@ -1475,11 +1478,41 @@ async function enablePush(meta) {
   }));
   return saveSub(sub, meta);
 }
-async function refreshSub(meta) {
-  if (!pushSupported() || Notification.permission !== "granted") return;
+async function refreshSub(meta, check) {
+  if (!pushSupported() || Notification.permission !== "granted") return null;
   const reg = await swReady();
-  const sub = reg && (await reg.pushManager.getSubscription());
-  if (sub) await saveSub(sub, meta);
+  if (!reg) return null;
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && check && window._sb) {
+    let saved = null;
+    try {
+      saved = localStorage.getItem("recomp:pushEP");
+    } catch (e) {}
+    if (saved === sub.endpoint) {
+      const {
+        data,
+        error
+      } = await window._sb.from("push_subs").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle();
+      if (!error && !data) {
+        try {
+          await sub.unsubscribe();
+        } catch (e) {}
+        sub = null;
+      }
+    }
+  }
+  if (!sub) {
+    try {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: b64u(PUSH_PUB)
+      });
+    } catch (e) {
+      console.warn("resubscribe", e);
+      return "off";
+    }
+  }
+  return saveSub(sub, meta);
 }
 async function disablePush() {
   const reg = await swReady();
@@ -1488,6 +1521,9 @@ async function disablePush() {
     if (window._sb) await window._sb.from("push_subs").delete().eq("endpoint", sub.endpoint);
     await sub.unsubscribe();
   }
+  try {
+    localStorage.removeItem("recomp:pushEP");
+  } catch (e) {}
   return "off";
 }
 function pushRest(r) {
@@ -1495,7 +1531,7 @@ function pushRest(r) {
   const q = window._sb.from("rest_timers");
   (r && r.body ? q.upsert({
     user_id: window._SB_ROW_ID,
-    due_at: new Date(r.end).toISOString(),
+    due_at: new Date(r.end - 3000).toISOString(),
     title: "🧠 Enough Brain Rot",
     body: r.body
   }) : q.delete().eq("user_id", window._SB_ROW_ID)).then(({
@@ -1906,8 +1942,27 @@ function App() {
   PUSH.rest = (S.notif || {}).rest !== false;
   const monthlyDates = [];
   for (let d = wk0; d <= phaseEnd; d = addDays(d, 28)) if (d >= today) monthlyDates.push(d);
+  const pushStatusFor = d => {
+    const dl = (D.days || {})[d] || {},
+      ms = Object.values(D.measurements || {}).filter(m => m && m.date === d);
+    return {
+      w: dl.weight != null,
+      k: dl.kcal != null,
+      p: dl.protein != null,
+      s: dl.steps != null,
+      z: dl.sleep != null,
+      wa: ms.some(m => m.waist != null),
+      ar: ms.some(m => m.rarm != null)
+    };
+  };
   const pushMeta = {
-    monthly: monthlyDates
+    monthly: monthlyDates,
+    wake: wakeOf(S),
+    notif: S.notif || {},
+    status: {
+      [today]: pushStatusFor(today),
+      [addDays(today, -1)]: pushStatusFor(addDays(today, -1))
+    }
   };
   const pushMetaKey = JSON.stringify(pushMeta);
   useEffect(() => {
@@ -1916,10 +1971,43 @@ function App() {
   useEffect(() => {
     if (!user) return;
     pushStatus().then(st => {
-      setPushSt(st);
-      if (st === "on") refreshSub(pushMeta);
+      if (st === "on" || st === "off" && pushSupported() && Notification.permission === "granted") refreshSub(pushMeta, true).then(r => setPushSt(r || st));else setPushSt(st);
     });
-  }, [user && user.id, pushMetaKey]);
+  }, [user && user.id]);
+  useEffect(() => {
+    if (!user || pushSt !== "on") return;
+    const t = setTimeout(() => refreshSub(pushMeta, false), 1500);
+    return () => clearTimeout(t);
+  }, [pushMetaKey, pushSt]);
+  const goTo = g => {
+    if (!g) return;
+    setView("today");
+    setSelDate(null);
+    window.scrollTo(0, 0);
+    setTimeout(() => {
+      const el = document.querySelector('[data-go="' + g + '"]') || document.querySelector('[data-go="weight"]');
+      if (el) el.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    }, 350);
+  };
+  useEffect(() => {
+    try {
+      const g = new URLSearchParams(location.search).get("go");
+      if (g) {
+        goTo(g);
+        history.replaceState(null, "", location.pathname);
+      }
+    } catch (e) {}
+    const onMsg = e => {
+      if (e.data && e.data.go) goTo(e.data.go);
+    };
+    if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", onMsg);
+    return () => {
+      if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", onMsg);
+    };
+  }, []);
   const [pushMsg, setPushMsg] = useState("");
   const flash = (m, ms) => {
     setPushMsg(m);
@@ -2965,7 +3053,7 @@ function RestTimer() {
     return () => clearInterval(i);
   }, [r.end]);
   const left = Math.ceil((r.end - Date.now()) / 1000);
-  if (left <= 3 && r.body && !unpushed.current && document.visibilityState === "visible") {
+  if (left <= 6 && r.body && !unpushed.current && document.visibilityState === "visible") {
     unpushed.current = true;
     pushRest(null);
   }
@@ -3364,7 +3452,9 @@ function TodayScreen() {
         color: dd.color
       }
     }, dd.short));
-  }))), !preview && React.createElement(React.Fragment, null, React.createElement(Lbl, {
+  }))), !preview && React.createElement(React.Fragment, null, React.createElement("div", {
+    "data-go": "weight"
+  }), React.createElement(Lbl, {
     right: `${doneCount}/${todos.length}`
   }, "DAILY"), React.createElement("div", {
     className: "g2"
@@ -3434,7 +3524,8 @@ function TodayScreen() {
     },
     onClick: () => setShowNote(!showNote)
   }, dl.note ? "✎ comment" : "＋ comment")), monthly && React.createElement("div", {
-    className: "tile monthly"
+    className: "tile monthly",
+    "data-go": "waist"
   }, React.createElement("div", {
     className: "tt"
   }, "📸 Monthly check ", React.createElement("span", {
@@ -3547,7 +3638,9 @@ function LiftList({
     ...x,
     [id]: x[id] === p ? null : p
   }));
-  return React.createElement(React.Fragment, null, React.createElement(Lbl, {
+  return React.createElement(React.Fragment, null, React.createElement("div", {
+    "data-go": "workout"
+  }), React.createElement(Lbl, {
     right: `${exList.length} exercises${isDeload ? " · ½ sets" : ""}`
   }, "WORKOUT"), exList.map((ex, ei) => {
     const nS = A.setsFor(ex);

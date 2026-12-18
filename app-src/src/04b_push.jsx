@@ -25,6 +25,7 @@ async function saveSub(sub, meta) {
   if (!window._sb || !window._SB_ROW_ID) { window._pushErr = "not signed in"; return "error"; }
   const { error } = await window._sb.from("push_subs").upsert({ endpoint: sub.endpoint, user_id: window._SB_ROW_ID, sub: sub.toJSON(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Riyadh", meta, updated_at: new Date().toISOString() });
   if (error) { console.warn("push_subs", error.message); window._pushErr = error.message; return "error"; }
+  try { localStorage.setItem("recomp:pushEP", sub.endpoint); } catch (e) {}
   return "on";
 }
 // must start from a tap (iPhone only shows the permission prompt after a tap)
@@ -36,20 +37,33 @@ async function enablePush(meta) {
   const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(PUSH_PUB) });
   return saveSub(sub, meta);
 }
-async function refreshSub(meta) {
-  if (!pushSupported() || Notification.permission !== "granted") return;
-  const reg = await swReady(); const sub = reg && await reg.pushManager.getSubscription();
-  if (sub) await saveSub(sub, meta);
+// Keeps this phone's subscription alive. On app open (check=true) it also renews a subscription
+// that Apple expired (the server deletes those rows), or makes a new one if it vanished —
+// no tap needed because notifications are already allowed.
+async function refreshSub(meta, check) {
+  if (!pushSupported() || Notification.permission !== "granted") return null;
+  const reg = await swReady(); if (!reg) return null;
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && check && window._sb) {
+    let saved = null; try { saved = localStorage.getItem("recomp:pushEP"); } catch (e) {}
+    if (saved === sub.endpoint) {
+      const { data, error } = await window._sb.from("push_subs").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle();
+      if (!error && !data) { try { await sub.unsubscribe(); } catch (e) {} sub = null; } // server dropped it → renew
+    }
+  }
+  if (!sub) { try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(PUSH_PUB) }); } catch (e) { console.warn("resubscribe", e); return "off"; } }
+  return saveSub(sub, meta);
 }
 async function disablePush() {
   const reg = await swReady(); const sub = reg && await reg.pushManager.getSubscription();
   if (sub) { if (window._sb) await window._sb.from("push_subs").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
+  try { localStorage.removeItem("recomp:pushEP"); } catch (e) {}
   return "off";
 }
-// rest timer → server push when it ends (only fires if the phone is locked / app hidden)
+// rest timer → server push when it ends (scheduled 3 s early: delivery takes ~3–8 s) (only fires if the phone is locked / app hidden)
 function pushRest(r) {
   if (!PUSH.on || !PUSH.rest || !window._sb || !window._SB_ROW_ID) return;
   const q = window._sb.from("rest_timers");
-  (r && r.body ? q.upsert({ user_id: window._SB_ROW_ID, due_at: new Date(r.end).toISOString(), title: "🧠 Enough Brain Rot", body: r.body }) : q.delete().eq("user_id", window._SB_ROW_ID))
+  (r && r.body ? q.upsert({ user_id: window._SB_ROW_ID, due_at: new Date(r.end - 3000).toISOString(), title: "🧠 Enough Brain Rot", body: r.body }) : q.delete().eq("user_id", window._SB_ROW_ID))
     .then(({ error }) => { if (error) console.warn("rest_timers", error.message); });
 }

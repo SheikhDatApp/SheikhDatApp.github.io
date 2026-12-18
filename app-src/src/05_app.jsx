@@ -183,10 +183,28 @@ function App() {
   const [pushSt, setPushSt] = useState("off");
   PUSH.on = pushSt === "on"; PUSH.rest = (S.notif || {}).rest !== false;
   const monthlyDates = []; for (let d = wk0; d <= phaseEnd; d = addDays(d, 28)) if (d >= today) monthlyDates.push(d);
-  const pushMeta = { monthly: monthlyDates };
+  // what the server needs to decide reminders (it never downloads your whole log)
+  const pushStatusFor = d => { const dl = (D.days || {})[d] || {}, ms = Object.values(D.measurements || {}).filter(m => m && m.date === d);
+    return { w: dl.weight != null, k: dl.kcal != null, p: dl.protein != null, s: dl.steps != null, z: dl.sleep != null, wa: ms.some(m => m.waist != null), ar: ms.some(m => m.rarm != null) }; };
+  const pushMeta = { monthly: monthlyDates, wake: wakeOf(S), notif: S.notif || {}, status: { [today]: pushStatusFor(today), [addDays(today, -1)]: pushStatusFor(addDays(today, -1)) } };
   const pushMetaKey = JSON.stringify(pushMeta);
   useEffect(() => { swReady(); }, []);
-  useEffect(() => { if (!user) return; pushStatus().then(st => { setPushSt(st); if (st === "on") refreshSub(pushMeta); }); }, [user && user.id, pushMetaKey]);
+  // on open: check / renew the subscription (also re-subscribes silently if notifications are allowed)
+  useEffect(() => { if (!user) return; pushStatus().then(st => {
+    if (st === "on" || (st === "off" && pushSupported() && Notification.permission === "granted")) refreshSub(pushMeta, true).then(r => setPushSt(r || st));
+    else setPushSt(st);
+  }); }, [user && user.id]);
+  // after you log something, send the small status update (debounced)
+  useEffect(() => { if (!user || pushSt !== "on") return; const t = setTimeout(() => refreshSub(pushMeta, false), 1500); return () => clearTimeout(t); }, [pushMetaKey, pushSt]);
+  // tapping a notification opens the right place
+  const goTo = g => { if (!g) return; setView("today"); setSelDate(null); window.scrollTo(0, 0);
+    setTimeout(() => { const el = document.querySelector('[data-go="' + g + '"]') || document.querySelector('[data-go="weight"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 350); };
+  useEffect(() => {
+    try { const g = new URLSearchParams(location.search).get("go"); if (g) { goTo(g); history.replaceState(null, "", location.pathname); } } catch (e) {}
+    const onMsg = e => { if (e.data && e.data.go) goTo(e.data.go); };
+    if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", onMsg);
+    return () => { if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", onMsg); };
+  }, []);
   const [pushMsg, setPushMsg] = useState("");
   const flash = (m, ms) => { setPushMsg(m); clearTimeout(window._pushMsgT); if (ms) window._pushMsgT = setTimeout(() => setPushMsg(""), ms); };
   const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error("timed out")), ms))]);

@@ -244,7 +244,7 @@ function RestTimer() {
   useEffect(() => { beeped.current = r.end <= Date.now(); unpushed.current = false; const i = setInterval(() => force(x => x + 1), 250); return () => clearInterval(i); }, [r.end]);
   const left = Math.ceil((r.end - Date.now()) / 1000);
   // app is on screen as the rest ends → the beep handles it, so cancel the lock-screen push
-  if (left <= 3 && r.body && !unpushed.current && document.visibilityState === "visible") { unpushed.current = true; pushRest(null); }
+  if (left <= 6 && r.body && !unpushed.current && document.visibilityState === "visible") { unpushed.current = true; pushRest(null); }
   if (left <= 0 && !beeped.current) { beeped.current = true; beep(); }
   if (left < -60) { setTimeout(() => A.setRest(null), 0); return null; }
   const t = Math.abs(left), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, "0");

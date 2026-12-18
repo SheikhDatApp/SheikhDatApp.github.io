@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Supabase Edge Function "notify" — sends Recomp push notifications.
+// v2: reads only the small summary the app keeps on the subscription (not your whole log).
 // Called by pg_cron (see setup.sql): {"mode":"rest"} every 5 s when a rest timer is due, {"mode":"reminders"} every minute.
 // Secrets (Edge Functions → Secrets): VAPID_PUBLIC, VAPID_PRIVATE, CRON_KEY. Turn OFF "Verify JWT" for this function.
 import webpush from "npm:web-push@3.6.7";
@@ -13,25 +14,33 @@ const localParts = (date, tz) => {
   return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
 };
 const isSat = d => new Date(d + "T12:00:00Z").getUTCDay() === 6;
-function plan(payload, sub, now) {
-  const S = (payload && payload.settings) || {}, N = S.notif || {}, tz = sub.tz || "Asia/Riyadh";
-  const [wh, wm] = wakeOf(S).split(":").map(Number), wake = wh * 60 + wm;
+// The app keeps a tiny summary on the subscription (meta: wake, notif, monthly, status per day),
+// so normally we never download your log. Old subscriptions without it fall back to the log.
+function statusFromPayload(payload, day) {
+  const dl = ((payload && payload.days) || {})[day] || {};
+  const ms = Object.values((payload && payload.measurements) || {}).filter(m => m && m.date === day);
+  return { w: dl.weight != null, k: dl.kcal != null, p: dl.protein != null, s: dl.steps != null, z: dl.sleep != null, wa: ms.some(m => m.waist != null), ar: ms.some(m => m.rarm != null) };
+}
+function plan(sub, now, payload) {
+  const M = sub.meta || {}, S = (payload && payload.settings) || {};
+  const N = M.notif || S.notif || {}, tz = sub.tz || "Asia/Riyadh";
+  const [wh, wm] = (M.wake || wakeOf(S)).split(":").map(Number), wake = wh * 60 + wm;
   // the "day" runs from wake time to wake time; `since` = minutes since you woke up
   const L = localParts(new Date(now.getTime() - wake * 60000), tz), day = L.date, since = L.min;
-  const D = ((payload && payload.days) || {})[day] || {}, sent = sub.sent || {}, out = [];
-  const meas = Object.values((payload && payload.measurements) || {}).filter(m => m && m.date === day);
+  const st = (M.status && M.status[day]) || (payload ? statusFromPayload(payload, day) : {});
+  const sent = sub.sent || {}, out = [];
   if (since >= 15 && since < 180) { // wake + 15 min (catch-up window up to 3 h)
-    if (N.weigh !== false && D.weight == null && sent.weigh !== day)
-      out.push({ key: "weigh", title: "⚖️ Weigh-in", body: "After the toilet, before food or water. Log last night's sleep too." });
+    if (N.weigh !== false && !st.w && sent.weigh !== day)
+      out.push({ key: "weigh", go: "weight", title: "⚖️ Weigh-in", body: "After the toilet, before food or water. Log last night's sleep too." });
     if (isSat(day) && N.waist !== false && sent.waist !== day) {
-      const monthly = ((sub.meta && sub.meta.monthly) || []).includes(day);
-      if (monthly) { if (!meas.some(m => m.rarm != null)) out.push({ key: "waist", title: "📸 Monthly check", body: "Waist, arms, thighs and photos. Same light, same spot. 2 minutes." }); }
-      else if (!meas.some(m => m.waist != null)) out.push({ key: "waist", title: "📏 Waist day", body: "Tape at the belly button, relaxed, right after the weigh-in." });
+      const monthly = (M.monthly || []).includes(day);
+      if (monthly) { if (!st.ar) out.push({ key: "waist", go: "waist", title: "📸 Monthly check", body: "Waist, arms, thighs and photos. Same light, same spot. 2 minutes." }); }
+      else if (!st.wa) out.push({ key: "waist", go: "weight", title: "📏 Waist day", body: "Tape at the belly button, relaxed, right after the weigh-in." });
     }
   }
   if (since >= 900 && since < 960 && N.log !== false && sent.log !== day) { // bed − 1 h (bed = wake + 16 h)
-    const miss = [["kcal", "calories"], ["protein", "protein"], ["steps", "steps"], ["sleep", "sleep"]].filter(([k]) => D[k] == null).map(([, n]) => n);
-    if (miss.length) out.push({ key: "log", title: "📝 Today isn't logged yet", body: `Missing: ${miss.join(", ")}. A rough guess beats a blank day.` });
+    const miss = [["k", "calories"], ["p", "protein"], ["s", "steps"], ["z", "sleep"]].filter(([k]) => !st[k]).map(([, n]) => n);
+    if (miss.length) out.push({ key: "log", go: "weight", title: "📝 Today isn't logged yet", body: `Missing: ${miss.join(", ")}. A rough guess beats a blank day.` });
   }
   return { day, out };
 }
@@ -55,7 +64,7 @@ function makeHandler(sb, wp, cronKey) {
       let n = 0;
       for (const t of due || []) {
         const { data: subs } = await sb.from("push_subs").select("*").eq("user_id", t.user_id);
-        for (const s of subs || []) if (await send(s, { title: t.title, body: t.body, tag: "rest" })) n++;
+        for (const s of subs || []) if (await send(s, { title: t.title, body: t.body, tag: "rest", go: "workout" })) n++;
       }
       return Response.json({ rest: n });
     }
@@ -63,15 +72,19 @@ function makeHandler(sb, wp, cronKey) {
       const { data: subs } = await sb.from("push_subs").select("*");
       const cache = {}; let n = 0;
       for (const s of subs || []) {
-        if (!(s.user_id in cache)) {
-          const { data } = await sb.from("logs").select("payload").eq("user_id", s.user_id).maybeSingle();
-          let p = data && data.payload; if (typeof p === "string") { try { p = JSON.parse(p); } catch (_) { p = null; } }
-          cache[s.user_id] = p || {};
+        let payload = null;
+        if (!(s.meta && s.meta.status)) { // old-style subscription (app not opened since the update): read the log
+          if (!(s.user_id in cache)) {
+            const { data } = await sb.from("logs").select("payload").eq("user_id", s.user_id).maybeSingle();
+            let p = data && data.payload; if (typeof p === "string") { try { p = JSON.parse(p); } catch (_) { p = null; } }
+            cache[s.user_id] = p || {};
+          }
+          payload = cache[s.user_id];
         }
-        const { day, out } = plan(cache[s.user_id], s, new Date());
+        const { day, out } = plan(s, new Date(), payload);
         if (!out.length) continue;
         const sent = { ...(s.sent || {}) };
-        for (const m of out) if (await send(s, { title: m.title, body: m.body, tag: m.key })) { sent[m.key] = day; n++; }
+        for (const m of out) if (await send(s, { title: m.title, body: m.body, tag: m.key, go: m.go })) { sent[m.key] = day; n++; }
         await sb.from("push_subs").update({ sent }).eq("endpoint", s.endpoint);
       }
       return Response.json({ reminders: n });
