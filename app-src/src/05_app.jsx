@@ -187,9 +187,18 @@ function App() {
   const pushMetaKey = JSON.stringify(pushMeta);
   useEffect(() => { swReady(); }, []);
   useEffect(() => { if (!user) return; pushStatus().then(st => { setPushSt(st); if (st === "on") refreshSub(pushMeta); }); }, [user && user.id, pushMetaKey]);
-  const turnPushOn = () => enablePush(pushMeta).then(st => setPushSt(st)).catch(e => { console.warn(e); setPushSt("error"); });
-  const turnPushOff = () => disablePush().then(st => setPushSt(st));
-  const testPush = () => { if (window._sb && window._SB_ROW_ID) window._sb.from("rest_timers").upsert({ user_id: window._SB_ROW_ID, due_at: new Date(Date.now() + 15000).toISOString(), title: "🧠 Enough Brain Rot", body: "Test: this is how rest-over looks. Lock your phone now." }); };
+  const [pushMsg, setPushMsg] = useState("");
+  const flash = (m, ms) => { setPushMsg(m); clearTimeout(window._pushMsgT); if (ms) window._pushMsgT = setTimeout(() => setPushMsg(""), ms); };
+  const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error("timed out")), ms))]);
+  const turnPushOn = () => { flash("Turning on…"); enablePush(pushMeta).then(st => { setPushSt(st); flash(st === "on" ? "On ✓ saved to your account" : st === "error" ? "Couldn't save: " + (window._pushErr || "unknown error") : "", 8000); }).catch(e => { setPushSt("error"); flash("Couldn't turn on: " + (e && e.message || e), 12000); }); };
+  const turnPushOff = () => { flash("Turning off…"); withTimeout(disablePush(), 6000).then(st => { setPushSt(st); flash("Off", 4000); }).catch(e => { setPushSt("off"); flash("Turned off here (" + (e && e.message || e) + ")", 8000); }); };
+  const testPush = () => {
+    if (!window._sb || !window._SB_ROW_ID) { flash("Not signed in", 6000); return; }
+    flash("Sending…");
+    // supabase queries only run when awaited / .then'd
+    window._sb.from("rest_timers").upsert({ user_id: window._SB_ROW_ID, due_at: new Date(Date.now() + 15000).toISOString(), title: "🧠 Enough Brain Rot", body: "Test: this is how rest-over looks." })
+      .then(({ error }) => flash(error ? "Test failed: " + error.message : "Test set ✓ lock your phone now (arrives in ~15–20 s)", 25000), e => flash("Test failed: " + (e && e.message || e), 12000));
+  };
   const mult = phaseWeek < 1 ? 1 : ph.mult(phaseWeek); // deload = half the sets at normal loads
   const setsFor = ex => (isDeload ? Math.ceil(ex.s / 2) : ex.s);
   const phaseDone = phaseId === "bulk" && phaseWeek > ph.weeks;
@@ -248,7 +257,7 @@ function App() {
   const setPin = (id, w) => apply(d => { const cur = d.settings || {}; const pins = { ...(cur.pins || {}) }; pins[id] = w == null ? { w: null, date: riyadhDateStr() } : { w, date: riyadhDateStr() }; return putSettings(d, { ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}), pins, planV: PLAN_V }); });
   const saveSettings = patch => apply(d => { const cur = d.settings || {}; return putSettings(d, { ...migrateSettings({ ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}) }), ...patch, planV: PLAN_V }); });
 
-  const A = { pushSt, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, setEffort, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
+  const A = { pushSt, pushMsg, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, setEffort, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
     saveSettings,
     syncState, lastSync, user, handleSignOut, tick };
 

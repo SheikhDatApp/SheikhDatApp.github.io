@@ -269,6 +269,7 @@ function SettingsSheet() {
           const T = ({ k, ic, label }) => <div className="srow" onClick={() => setN(k, N[k] === false)}><span className="sic">{ic}</span>{label}<span className={"tgl" + (N[k] !== false ? " on" : "")} /></div>;
           return <>
             <div className="srow" onClick={() => st === "on" ? null : st === "off" || st === "error" ? A.turnPushOn() : null}><span className="sic">🔔</span>This iPhone<span className="sval nochev" style={{ color: st === "on" ? "var(--ok)" : st === "off" || st === "error" ? "var(--acc)" : "var(--mu)", fontWeight: 600 }}>{st === "off" ? "Turn on" : msg}</span></div>
+            {A.pushMsg && <div className="sed"><div className="snote" style={{ color: /fail|Couldn't/.test(A.pushMsg) ? "var(--lo)" : "var(--tx)" }}>{A.pushMsg}</div></div>}
             {st === "home" && <div className="sed"><div className="snote">Open Recomp from its Home Screen icon, then turn notifications on here.</div></div>}
             {st === "blocked" && <div className="sed"><div className="snote">Allow them in iPhone Settings → Notifications → Recomp.</div></div>}
             {st === "on" && <>

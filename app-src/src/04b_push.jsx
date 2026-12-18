@@ -22,9 +22,9 @@ async function pushStatus() {
   return sub && Notification.permission === "granted" ? "on" : "off";
 }
 async function saveSub(sub, meta) {
-  if (!window._sb || !window._SB_ROW_ID) return "error";
+  if (!window._sb || !window._SB_ROW_ID) { window._pushErr = "not signed in"; return "error"; }
   const { error } = await window._sb.from("push_subs").upsert({ endpoint: sub.endpoint, user_id: window._SB_ROW_ID, sub: sub.toJSON(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Riyadh", meta, updated_at: new Date().toISOString() });
-  if (error) { console.warn("push_subs", error.message); return "error"; }
+  if (error) { console.warn("push_subs", error.message); window._pushErr = error.message; return "error"; }
   return "on";
 }
 // must start from a tap (iPhone only shows the permission prompt after a tap)

@@ -1442,7 +1442,10 @@ async function pushStatus() {
   return sub && Notification.permission === "granted" ? "on" : "off";
 }
 async function saveSub(sub, meta) {
-  if (!window._sb || !window._SB_ROW_ID) return "error";
+  if (!window._sb || !window._SB_ROW_ID) {
+    window._pushErr = "not signed in";
+    return "error";
+  }
   const {
     error
   } = await window._sb.from("push_subs").upsert({
@@ -1455,6 +1458,7 @@ async function saveSub(sub, meta) {
   });
   if (error) {
     console.warn("push_subs", error.message);
+    window._pushErr = error.message;
     return "error";
   }
   return "on";
@@ -1916,18 +1920,47 @@ function App() {
       if (st === "on") refreshSub(pushMeta);
     });
   }, [user && user.id, pushMetaKey]);
-  const turnPushOn = () => enablePush(pushMeta).then(st => setPushSt(st)).catch(e => {
-    console.warn(e);
-    setPushSt("error");
-  });
-  const turnPushOff = () => disablePush().then(st => setPushSt(st));
+  const [pushMsg, setPushMsg] = useState("");
+  const flash = (m, ms) => {
+    setPushMsg(m);
+    clearTimeout(window._pushMsgT);
+    if (ms) window._pushMsgT = setTimeout(() => setPushMsg(""), ms);
+  };
+  const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error("timed out")), ms))]);
+  const turnPushOn = () => {
+    flash("Turning on…");
+    enablePush(pushMeta).then(st => {
+      setPushSt(st);
+      flash(st === "on" ? "On ✓ saved to your account" : st === "error" ? "Couldn't save: " + (window._pushErr || "unknown error") : "", 8000);
+    }).catch(e => {
+      setPushSt("error");
+      flash("Couldn't turn on: " + (e && e.message || e), 12000);
+    });
+  };
+  const turnPushOff = () => {
+    flash("Turning off…");
+    withTimeout(disablePush(), 6000).then(st => {
+      setPushSt(st);
+      flash("Off", 4000);
+    }).catch(e => {
+      setPushSt("off");
+      flash("Turned off here (" + (e && e.message || e) + ")", 8000);
+    });
+  };
   const testPush = () => {
-    if (window._sb && window._SB_ROW_ID) window._sb.from("rest_timers").upsert({
+    if (!window._sb || !window._SB_ROW_ID) {
+      flash("Not signed in", 6000);
+      return;
+    }
+    flash("Sending…");
+    window._sb.from("rest_timers").upsert({
       user_id: window._SB_ROW_ID,
       due_at: new Date(Date.now() + 15000).toISOString(),
       title: "🧠 Enough Brain Rot",
-      body: "Test: this is how rest-over looks. Lock your phone now."
-    });
+      body: "Test: this is how rest-over looks."
+    }).then(({
+      error
+    }) => flash(error ? "Test failed: " + error.message : "Test set ✓ lock your phone now (arrives in ~15–20 s)", 25000), e => flash("Test failed: " + (e && e.message || e), 12000));
   };
   const mult = phaseWeek < 1 ? 1 : ph.mult(phaseWeek);
   const setsFor = ex => isDeload ? Math.ceil(ex.s / 2) : ex.s;
@@ -2123,6 +2156,7 @@ function App() {
   });
   const A = {
     pushSt,
+    pushMsg,
     turnPushOn,
     turnPushOff,
     testPush,
@@ -6072,7 +6106,14 @@ function SettingsSheet() {
         color: st === "on" ? "var(--ok)" : st === "off" || st === "error" ? "var(--acc)" : "var(--mu)",
         fontWeight: 600
       }
-    }, st === "off" ? "Turn on" : msg)), st === "home" && React.createElement("div", {
+    }, st === "off" ? "Turn on" : msg)), A.pushMsg && React.createElement("div", {
+      className: "sed"
+    }, React.createElement("div", {
+      className: "snote",
+      style: {
+        color: /fail|Couldn't/.test(A.pushMsg) ? "var(--lo)" : "var(--tx)"
+      }
+    }, A.pushMsg)), st === "home" && React.createElement("div", {
       className: "sed"
     }, React.createElement("div", {
       className: "snote"
