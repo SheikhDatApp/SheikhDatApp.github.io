@@ -1,0 +1,55 @@
+// ============================================================
+// Web push (iPhone Home Screen app): subscription + rest-timer push
+// The sending happens in Supabase (Edge Function "notify" + cron), see /supabase in the repo.
+// ============================================================
+const PUSH_PUB = "BJ6ibxPKfPYVkol9VlEop0a5qUhHczNanLdLSJWP9tnKBIvCxOZWSGw9jK7cSwMFFohsBrwSXYUtoRKyTPBrRY4";
+const PUSH = { on: false, rest: true }; // kept in sync by App on every render
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+const isStandalone = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+let _swReg = null;
+const swReady = () => {
+  if (!("serviceWorker" in navigator)) return Promise.resolve(null);
+  if (!_swReg) _swReg = navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).catch(() => null);
+  return _swReg;
+};
+// "on" | "off" | "blocked" | "home" (open from the Home Screen icon first) | "unsupported"
+async function pushStatus() {
+  if (!pushSupported()) return isIOS() && !isStandalone() ? "home" : "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  const reg = await swReady(); const sub = reg && await reg.pushManager.getSubscription();
+  return sub && Notification.permission === "granted" ? "on" : "off";
+}
+async function saveSub(sub, meta) {
+  if (!window._sb || !window._SB_ROW_ID) return "error";
+  const { error } = await window._sb.from("push_subs").upsert({ endpoint: sub.endpoint, user_id: window._SB_ROW_ID, sub: sub.toJSON(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Riyadh", meta, updated_at: new Date().toISOString() });
+  if (error) { console.warn("push_subs", error.message); return "error"; }
+  return "on";
+}
+// must start from a tap (iPhone only shows the permission prompt after a tap)
+async function enablePush(meta) {
+  if (!pushSupported()) return isIOS() && !isStandalone() ? "home" : "unsupported";
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") return perm === "denied" ? "blocked" : "off";
+  const reg = await swReady(); if (!reg) return "unsupported";
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(PUSH_PUB) });
+  return saveSub(sub, meta);
+}
+async function refreshSub(meta) {
+  if (!pushSupported() || Notification.permission !== "granted") return;
+  const reg = await swReady(); const sub = reg && await reg.pushManager.getSubscription();
+  if (sub) await saveSub(sub, meta);
+}
+async function disablePush() {
+  const reg = await swReady(); const sub = reg && await reg.pushManager.getSubscription();
+  if (sub) { if (window._sb) await window._sb.from("push_subs").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
+  return "off";
+}
+// rest timer → server push when it ends (only fires if the phone is locked / app hidden)
+function pushRest(r) {
+  if (!PUSH.on || !PUSH.rest || !window._sb || !window._SB_ROW_ID) return;
+  const q = window._sb.from("rest_timers");
+  (r && r.body ? q.upsert({ user_id: window._SB_ROW_ID, due_at: new Date(r.end).toISOString(), title: "🧠 Enough Brain Rot", body: r.body }) : q.delete().eq("user_id", window._SB_ROW_ID))
+    .then(({ error }) => { if (error) console.warn("rest_timers", error.message); });
+}

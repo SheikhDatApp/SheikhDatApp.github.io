@@ -129,7 +129,7 @@ button.chip,a.chip{cursor:pointer}
 .sic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--card);flex-shrink:0;font-weight:700}
 .sval{margin-left:auto;color:var(--mu);font-size:13px;text-align:right}.sval:not(.nochev):after{content:" ›";color:var(--dim);font-size:16px}.srow.on .sval:not(.nochev):after{content:" ⌄"}
 .sed{padding:2px 14px 14px;border-bottom:1px solid var(--line)}.snote{font-size:11px;color:var(--dim);margin-top:6px;line-height:1.5}
-.pvn{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--mu);margin:2px 0 8px;flex-wrap:wrap}.pvn b{color:var(--tx)}.pvn i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid;margin-right:5px;vertical-align:0}.lanes{display:grid;grid-template-columns:76px 1fr 48px;column-gap:8px;row-gap:9px;align-items:center;font-size:12px}
+.pvn{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--mu);margin:2px 0 8px;flex-wrap:wrap}.pvn b{color:var(--tx)}.pvn i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid;margin-right:5px;vertical-align:0}.tgl{margin-left:auto;width:42px;height:24px;border-radius:99px;background:var(--line);position:relative;flex-shrink:0;transition:background .15s}.tgl::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}.tgl.on{background:var(--ok)}.tgl.on::after{left:21px}.lanes{display:grid;grid-template-columns:76px 1fr 48px;column-gap:8px;row-gap:9px;align-items:center;font-size:12px}
 .ltr{position:relative;height:24px;background:var(--card2);border-radius:7px}
 .ltr i{position:absolute;top:0;bottom:0;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-style:normal;white-space:nowrap;overflow:hidden}
 .lend{text-align:right;line-height:1.1}.lend span{display:block;font-size:9px;color:var(--dim)}.lend b{font-size:12px}
@@ -240,9 +240,11 @@ const beep = () => {
 const restSeconds = txt => { const n = String(txt || "").match(/\d+(\.\d+)?/g); if (!n) return 90; const v = n.reduce((a, b) => a + +b, 0) / n.length; return Math.round(/min/.test(txt) ? v * 60 : v); };
 function RestTimer() {
   const A = useContext(Ctx); const r = A.rest;
-  const [, force] = useState(0); const beeped = useRef(false);
-  useEffect(() => { beeped.current = r.end <= Date.now(); const i = setInterval(() => force(x => x + 1), 250); return () => clearInterval(i); }, [r.end]);
+  const [, force] = useState(0); const beeped = useRef(false); const unpushed = useRef(false);
+  useEffect(() => { beeped.current = r.end <= Date.now(); unpushed.current = false; const i = setInterval(() => force(x => x + 1), 250); return () => clearInterval(i); }, [r.end]);
   const left = Math.ceil((r.end - Date.now()) / 1000);
+  // app is on screen as the rest ends → the beep handles it, so cancel the lock-screen push
+  if (left <= 3 && r.body && !unpushed.current && document.visibilityState === "visible") { unpushed.current = true; pushRest(null); }
   if (left <= 0 && !beeped.current) { beeped.current = true; beep(); }
   if (left < -60) { setTimeout(() => A.setRest(null), 0); return null; }
   const t = Math.abs(left), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, "0");

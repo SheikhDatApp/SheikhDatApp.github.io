@@ -13,8 +13,9 @@ function App() {
   const [planSheet, setPlanSheet] = useState(false);
   // rest timer: stored as an end time so it survives switching apps
   const [rest, setRestRaw] = useState(() => { try { const r = JSON.parse(localStorage.getItem("recomp:rest") || "null"); return r && r.end > Date.now() - 60000 ? r : null; } catch (e) { return null; } });
-  const setRest = r => { setRestRaw(r); try { r ? localStorage.setItem("recomp:rest", JSON.stringify(r)) : localStorage.removeItem("recomp:rest"); } catch (e) {} };
-  const startRest = (sec, name) => { unlockBeep(); setRest({ end: Date.now() + sec * 1000, total: sec, name }); };
+  const setRest = r => { setRestRaw(r); try { r ? localStorage.setItem("recomp:rest", JSON.stringify(r)) : localStorage.removeItem("recomp:rest"); } catch (e) {} pushRest(r); };
+  // body = the lock-screen text when the rest ends (no body → no push)
+  const startRest = (sec, name, body) => { unlockBeep(); setRest({ end: Date.now() + sec * 1000, total: sec, name, body }); };
   const [selDate, setSelDate] = useState(null);
   // a past day opened for logging — remembered across app switches until "Done" (or 12 h pass)
   const EDIT_KEY = "recomp:editDate";
@@ -178,6 +179,17 @@ function App() {
   const rawWeek = today < P.start ? 0 : Math.floor(diffDays(wk0, today) / 7) + 1;
   const phaseWeek = today <= phaseEnd ? Math.min(rawWeek, ph.weeks) : rawWeek; // the last few days of a phase stay in its final week
   const isDeload = ph.deload.includes(phaseWeek);
+  // ---- notifications ----
+  const [pushSt, setPushSt] = useState("off");
+  PUSH.on = pushSt === "on"; PUSH.rest = (S.notif || {}).rest !== false;
+  const monthlyDates = []; for (let d = wk0; d <= phaseEnd; d = addDays(d, 28)) if (d >= today) monthlyDates.push(d);
+  const pushMeta = { monthly: monthlyDates };
+  const pushMetaKey = JSON.stringify(pushMeta);
+  useEffect(() => { swReady(); }, []);
+  useEffect(() => { if (!user) return; pushStatus().then(st => { setPushSt(st); if (st === "on") refreshSub(pushMeta); }); }, [user && user.id, pushMetaKey]);
+  const turnPushOn = () => enablePush(pushMeta).then(st => setPushSt(st)).catch(e => { console.warn(e); setPushSt("error"); });
+  const turnPushOff = () => disablePush().then(st => setPushSt(st));
+  const testPush = () => { if (window._sb && window._SB_ROW_ID) window._sb.from("rest_timers").upsert({ user_id: window._SB_ROW_ID, due_at: new Date(Date.now() + 15000).toISOString(), title: "🧠 Enough Brain Rot", body: "Test: this is how rest-over looks. Lock your phone now." }); };
   const mult = phaseWeek < 1 ? 1 : ph.mult(phaseWeek); // deload = half the sets at normal loads
   const setsFor = ex => (isDeload ? Math.ceil(ex.s / 2) : ex.s);
   const phaseDone = phaseId === "bulk" && phaseWeek > ph.weeks;
@@ -236,7 +248,7 @@ function App() {
   const setPin = (id, w) => apply(d => { const cur = d.settings || {}; const pins = { ...(cur.pins || {}) }; pins[id] = w == null ? { w: null, date: riyadhDateStr() } : { w, date: riyadhDateStr() }; return putSettings(d, { ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}), pins, planV: PLAN_V }); });
   const saveSettings = patch => apply(d => { const cur = d.settings || {}; return putSettings(d, { ...migrateSettings({ ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}) }), ...patch, planV: PLAN_V }); });
 
-  const A = { setMonthly, setWarm, setEffort, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
+  const A = { pushSt, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, setEffort, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, resetDay, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
     saveSettings,
     syncState, lastSync, user, handleSignOut, tick };
 

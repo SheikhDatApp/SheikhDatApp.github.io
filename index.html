@@ -9,6 +9,7 @@
 <title>Recomp — Cut Tracker</title>
 <link rel="icon" type="image/png" href="favicon.png"/>
 <link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+<link rel="manifest" href="manifest.json"/>
 <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1414,6 +1415,91 @@ const slopePerWeek = pts => {
   });
   return d === 0 ? null : n / d * 7;
 };
+const PUSH_PUB = "BJ6ibxPKfPYVkol9VlEop0a5qUhHczNanLdLSJWP9tnKBIvCxOZWSGw9jK7cSwMFFohsBrwSXYUtoRKyTPBrRY4";
+const PUSH = {
+  on: false,
+  rest: true
+};
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+const isStandalone = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const b64u = s => {
+  const p = "=".repeat((4 - s.length % 4) % 4);
+  const r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(r, c => c.charCodeAt(0));
+};
+let _swReg = null;
+const swReady = () => {
+  if (!("serviceWorker" in navigator)) return Promise.resolve(null);
+  if (!_swReg) _swReg = navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).catch(() => null);
+  return _swReg;
+};
+async function pushStatus() {
+  if (!pushSupported()) return isIOS() && !isStandalone() ? "home" : "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  const reg = await swReady();
+  const sub = reg && (await reg.pushManager.getSubscription());
+  return sub && Notification.permission === "granted" ? "on" : "off";
+}
+async function saveSub(sub, meta) {
+  if (!window._sb || !window._SB_ROW_ID) return "error";
+  const {
+    error
+  } = await window._sb.from("push_subs").upsert({
+    endpoint: sub.endpoint,
+    user_id: window._SB_ROW_ID,
+    sub: sub.toJSON(),
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Riyadh",
+    meta,
+    updated_at: new Date().toISOString()
+  });
+  if (error) {
+    console.warn("push_subs", error.message);
+    return "error";
+  }
+  return "on";
+}
+async function enablePush(meta) {
+  if (!pushSupported()) return isIOS() && !isStandalone() ? "home" : "unsupported";
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") return perm === "denied" ? "blocked" : "off";
+  const reg = await swReady();
+  if (!reg) return "unsupported";
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: b64u(PUSH_PUB)
+  }));
+  return saveSub(sub, meta);
+}
+async function refreshSub(meta) {
+  if (!pushSupported() || Notification.permission !== "granted") return;
+  const reg = await swReady();
+  const sub = reg && (await reg.pushManager.getSubscription());
+  if (sub) await saveSub(sub, meta);
+}
+async function disablePush() {
+  const reg = await swReady();
+  const sub = reg && (await reg.pushManager.getSubscription());
+  if (sub) {
+    if (window._sb) await window._sb.from("push_subs").delete().eq("endpoint", sub.endpoint);
+    await sub.unsubscribe();
+  }
+  return "off";
+}
+function pushRest(r) {
+  if (!PUSH.on || !PUSH.rest || !window._sb || !window._SB_ROW_ID) return;
+  const q = window._sb.from("rest_timers");
+  (r && r.body ? q.upsert({
+    user_id: window._SB_ROW_ID,
+    due_at: new Date(r.end).toISOString(),
+    title: "🧠 Enough Brain Rot",
+    body: r.body
+  }) : q.delete().eq("user_id", window._SB_ROW_ID)).then(({
+    error
+  }) => {
+    if (error) console.warn("rest_timers", error.message);
+  });
+}
 function App() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -1439,13 +1525,15 @@ function App() {
     try {
       r ? localStorage.setItem("recomp:rest", JSON.stringify(r)) : localStorage.removeItem("recomp:rest");
     } catch (e) {}
+    pushRest(r);
   };
-  const startRest = (sec, name) => {
+  const startRest = (sec, name, body) => {
     unlockBeep();
     setRest({
       end: Date.now() + sec * 1000,
       total: sec,
-      name
+      name,
+      body
     });
   };
   const [selDate, setSelDate] = useState(null);
@@ -1809,6 +1897,38 @@ function App() {
   const rawWeek = today < P.start ? 0 : Math.floor(diffDays(wk0, today) / 7) + 1;
   const phaseWeek = today <= phaseEnd ? Math.min(rawWeek, ph.weeks) : rawWeek;
   const isDeload = ph.deload.includes(phaseWeek);
+  const [pushSt, setPushSt] = useState("off");
+  PUSH.on = pushSt === "on";
+  PUSH.rest = (S.notif || {}).rest !== false;
+  const monthlyDates = [];
+  for (let d = wk0; d <= phaseEnd; d = addDays(d, 28)) if (d >= today) monthlyDates.push(d);
+  const pushMeta = {
+    monthly: monthlyDates
+  };
+  const pushMetaKey = JSON.stringify(pushMeta);
+  useEffect(() => {
+    swReady();
+  }, []);
+  useEffect(() => {
+    if (!user) return;
+    pushStatus().then(st => {
+      setPushSt(st);
+      if (st === "on") refreshSub(pushMeta);
+    });
+  }, [user && user.id, pushMetaKey]);
+  const turnPushOn = () => enablePush(pushMeta).then(st => setPushSt(st)).catch(e => {
+    console.warn(e);
+    setPushSt("error");
+  });
+  const turnPushOff = () => disablePush().then(st => setPushSt(st));
+  const testPush = () => {
+    if (window._sb && window._SB_ROW_ID) window._sb.from("rest_timers").upsert({
+      user_id: window._SB_ROW_ID,
+      due_at: new Date(Date.now() + 15000).toISOString(),
+      title: "🧠 Enough Brain Rot",
+      body: "Test: this is how rest-over looks. Lock your phone now."
+    });
+  };
   const mult = phaseWeek < 1 ? 1 : ph.mult(phaseWeek);
   const setsFor = ex => isDeload ? Math.ceil(ex.s / 2) : ex.s;
   const phaseDone = phaseId === "bulk" && phaseWeek > ph.weeks;
@@ -2002,6 +2122,10 @@ function App() {
     });
   });
   const A = {
+    pushSt,
+    turnPushOn,
+    turnPushOff,
+    testPush,
     setMonthly,
     setWarm,
     setEffort,
@@ -2433,7 +2557,7 @@ button.chip,a.chip{cursor:pointer}
 .sic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--card);flex-shrink:0;font-weight:700}
 .sval{margin-left:auto;color:var(--mu);font-size:13px;text-align:right}.sval:not(.nochev):after{content:" ›";color:var(--dim);font-size:16px}.srow.on .sval:not(.nochev):after{content:" ⌄"}
 .sed{padding:2px 14px 14px;border-bottom:1px solid var(--line)}.snote{font-size:11px;color:var(--dim);margin-top:6px;line-height:1.5}
-.pvn{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--mu);margin:2px 0 8px;flex-wrap:wrap}.pvn b{color:var(--tx)}.pvn i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid;margin-right:5px;vertical-align:0}.lanes{display:grid;grid-template-columns:76px 1fr 48px;column-gap:8px;row-gap:9px;align-items:center;font-size:12px}
+.pvn{display:flex;gap:14px;align-items:center;font-size:11px;color:var(--mu);margin:2px 0 8px;flex-wrap:wrap}.pvn b{color:var(--tx)}.pvn i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid;margin-right:5px;vertical-align:0}.tgl{margin-left:auto;width:42px;height:24px;border-radius:99px;background:var(--line);position:relative;flex-shrink:0;transition:background .15s}.tgl::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}.tgl.on{background:var(--ok)}.tgl.on::after{left:21px}.lanes{display:grid;grid-template-columns:76px 1fr 48px;column-gap:8px;row-gap:9px;align-items:center;font-size:12px}
 .ltr{position:relative;height:24px;background:var(--card2);border-radius:7px}
 .ltr i{position:absolute;top:0;bottom:0;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-style:normal;white-space:nowrap;overflow:hidden}
 .lend{text-align:right;line-height:1.1}.lend span{display:block;font-size:9px;color:var(--dim)}.lend b{font-size:12px}
@@ -2799,12 +2923,18 @@ function RestTimer() {
   const r = A.rest;
   const [, force] = useState(0);
   const beeped = useRef(false);
+  const unpushed = useRef(false);
   useEffect(() => {
     beeped.current = r.end <= Date.now();
+    unpushed.current = false;
     const i = setInterval(() => force(x => x + 1), 250);
     return () => clearInterval(i);
   }, [r.end]);
   const left = Math.ceil((r.end - Date.now()) / 1000);
+  if (left <= 3 && r.body && !unpushed.current && document.visibilityState === "visible") {
+    unpushed.current = true;
+    pushRest(null);
+  }
   if (left <= 0 && !beeped.current) {
     beeped.current = true;
     beep();
@@ -2838,6 +2968,7 @@ function RestTimer() {
     onClick: () => A.setRest(null)
   }, "✕"));
 }
+const pushName = n => n.replace(/\s*\([^)]*\)/g, "");
 function TodayScreen() {
   const A = useContext(Ctx);
   const {
@@ -3513,7 +3644,7 @@ function LiftList({
             if (ws.r == null) patch.r = wp.r;
           }
           A.setWarm(ex.id, warmPlan.length, wi, patch);
-          if (!won) A.startRest(wi === warmPlan.length - 1 ? 90 : 45, wi === warmPlan.length - 1 ? "then set 1" : "warm-up");
+          if (!won) A.startRest(wi === warmPlan.length - 1 ? 90 : 45, wi === warmPlan.length - 1 ? "then set 1" : "warm-up", wi === warmPlan.length - 1 ? `Rest's over. ${pushName(ex.n)}, set 1 of ${nS}.` : "Rest's over. Next warm-up.");
         }
       }, "✓"));
     }), !readOnly && Array.from({
@@ -3576,7 +3707,7 @@ function LiftList({
               length: nS
             }, (_, k) => k === si || !!((todaySets || [])[k] || {}).done).filter(Boolean).length;
             const nx = doneN >= nS ? exList[ei + 1] : null;
-            if (nx) A.startRest(nx.wu ? 60 : restSeconds(nx.rest), "next · " + nx.n);else A.startRest(restSeconds(ex.rest), ex.n);
+            if (nx) A.startRest(nx.wu ? 60 : restSeconds(nx.rest), "next · " + nx.n, `Rest's over. Next: ${pushName(nx.n)}.`);else A.startRest(restSeconds(ex.rest), ex.n, doneN >= nS ? null : `Rest's over. ${pushName(ex.n)}, set ${doneN + 1} of ${nS}.`);
           }
         }
       }, "✓"));
@@ -5898,6 +6029,90 @@ function SettingsSheet() {
   })), React.createElement("div", {
     className: "snote"
   }, "Adjust after the moon sighting."))), React.createElement("div", {
+    className: "slbl"
+  }, "NOTIFICATIONS"), React.createElement("div", {
+    className: "sgrp"
+  }, (() => {
+    const st = A.pushSt,
+      N = S.notif || {};
+    const msg = {
+      on: "On",
+      off: "Off",
+      blocked: "Blocked",
+      home: "Home Screen only",
+      unsupported: "Not supported",
+      error: "Couldn't turn on"
+    }[st] || "Off";
+    const setN = (k, v) => saveSettings({
+      notif: {
+        ...N,
+        [k]: v
+      }
+    });
+    const T = ({
+      k,
+      ic,
+      label
+    }) => React.createElement("div", {
+      className: "srow",
+      onClick: () => setN(k, N[k] === false)
+    }, React.createElement("span", {
+      className: "sic"
+    }, ic), label, React.createElement("span", {
+      className: "tgl" + (N[k] !== false ? " on" : "")
+    }));
+    return React.createElement(React.Fragment, null, React.createElement("div", {
+      className: "srow",
+      onClick: () => st === "on" ? null : st === "off" || st === "error" ? A.turnPushOn() : null
+    }, React.createElement("span", {
+      className: "sic"
+    }, "🔔"), "This iPhone", React.createElement("span", {
+      className: "sval nochev",
+      style: {
+        color: st === "on" ? "var(--ok)" : st === "off" || st === "error" ? "var(--acc)" : "var(--mu)",
+        fontWeight: 600
+      }
+    }, st === "off" ? "Turn on" : msg)), st === "home" && React.createElement("div", {
+      className: "sed"
+    }, React.createElement("div", {
+      className: "snote"
+    }, "Open Recomp from its Home Screen icon, then turn notifications on here.")), st === "blocked" && React.createElement("div", {
+      className: "sed"
+    }, React.createElement("div", {
+      className: "snote"
+    }, "Allow them in iPhone Settings → Notifications → Recomp.")), st === "on" && React.createElement(React.Fragment, null, React.createElement(T, {
+      k: "weigh",
+      ic: "⚖️",
+      label: "Weigh-in"
+    }), React.createElement(T, {
+      k: "waist",
+      ic: "📏",
+      label: "Waist and monthly check"
+    }), React.createElement(T, {
+      k: "log",
+      ic: "📝",
+      label: "Log reminder"
+    }), React.createElement(T, {
+      k: "rest",
+      ic: "🧠",
+      label: "Rest over"
+    }), React.createElement("div", {
+      className: "srow",
+      onClick: A.testPush
+    }, React.createElement("span", {
+      className: "sic"
+    }, "🧪"), "Send a test", React.createElement("span", {
+      className: "sval nochev"
+    }, "in 15 s")), React.createElement("div", {
+      className: "srow",
+      style: {
+        color: "var(--mu)"
+      },
+      onClick: A.turnPushOff
+    }, React.createElement("span", {
+      className: "sic"
+    }, "🔕"), "Turn off on this iPhone")));
+  })()), React.createElement("div", {
     className: "slbl"
   }, "DATA"), React.createElement("div", {
     className: "sgrp"

@@ -1,3 +1,5 @@
+// exercise name without the (machine)/(rope) part, for lock-screen text
+const pushName = n => n.replace(/\s*\([^)]*\)/g, "");
 // ============================================================
 // TODAY
 // ============================================================
@@ -233,7 +235,7 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
                       <Num value={ws.r} placeholder={String(wp.r)} dec={false} onChange={v => A.setWarm(ex.id, warmPlan.length, wi, { r: v })} small />
                       <button className={"chk sm" + (won ? " on" : "")} style={won ? { background: "var(--lo)", borderColor: "var(--lo)" } : null} onClick={() => {
                         const patch = { done: !won }; if (!won) { if (ws.w == null && wp.w > 0) patch.w = wp.w; if (ws.r == null) patch.r = wp.r; }
-                        A.setWarm(ex.id, warmPlan.length, wi, patch); if (!won) A.startRest(wi === warmPlan.length - 1 ? 90 : 45, wi === warmPlan.length - 1 ? "then set 1" : "warm-up");
+                        A.setWarm(ex.id, warmPlan.length, wi, patch); if (!won) A.startRest(wi === warmPlan.length - 1 ? 90 : 45, wi === warmPlan.length - 1 ? "then set 1" : "warm-up", wi === warmPlan.length - 1 ? `Rest's over. ${pushName(ex.n)}, set 1 of ${nS}.` : "Rest's over. Next warm-up.");
                       }}>✓</button>
                     </div>); })}
                 {!readOnly && Array.from({ length: nS }).map((_, si) => {
@@ -252,8 +254,8 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
                           // last set of this exercise → rest for the NEXT exercise (shorter if it starts with warm-ups)
                           const doneN = Array.from({ length: nS }, (_, k) => k === si || !!((todaySets || [])[k] || {}).done).filter(Boolean).length;
                           const nx = doneN >= nS ? exList[ei + 1] : null;
-                          if (nx) A.startRest(nx.wu ? 60 : restSeconds(nx.rest), "next · " + nx.n);
-                          else A.startRest(restSeconds(ex.rest), ex.n);
+                          if (nx) A.startRest(nx.wu ? 60 : restSeconds(nx.rest), "next · " + nx.n, `Rest's over. Next: ${pushName(nx.n)}.`);
+                          else A.startRest(restSeconds(ex.rest), ex.n, doneN >= nS ? null : `Rest's over. ${pushName(ex.n)}, set ${doneN + 1} of ${nS}.`);
                         }
                       }}>✓</button>
                     </div>

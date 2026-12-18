@@ -260,6 +260,29 @@ function SettingsSheet() {
           </div><div className="snote">Adjust after the moon sighting.</div></div>}
       </div>
 
+      <div className="slbl">NOTIFICATIONS</div>
+      <div className="sgrp">
+        {(() => {
+          const st = A.pushSt, N = S.notif || {};
+          const msg = { on: "On", off: "Off", blocked: "Blocked", home: "Home Screen only", unsupported: "Not supported", error: "Couldn't turn on" }[st] || "Off";
+          const setN = (k, v) => saveSettings({ notif: { ...N, [k]: v } });
+          const T = ({ k, ic, label }) => <div className="srow" onClick={() => setN(k, N[k] === false)}><span className="sic">{ic}</span>{label}<span className={"tgl" + (N[k] !== false ? " on" : "")} /></div>;
+          return <>
+            <div className="srow" onClick={() => st === "on" ? null : st === "off" || st === "error" ? A.turnPushOn() : null}><span className="sic">🔔</span>This iPhone<span className="sval nochev" style={{ color: st === "on" ? "var(--ok)" : st === "off" || st === "error" ? "var(--acc)" : "var(--mu)", fontWeight: 600 }}>{st === "off" ? "Turn on" : msg}</span></div>
+            {st === "home" && <div className="sed"><div className="snote">Open Recomp from its Home Screen icon, then turn notifications on here.</div></div>}
+            {st === "blocked" && <div className="sed"><div className="snote">Allow them in iPhone Settings → Notifications → Recomp.</div></div>}
+            {st === "on" && <>
+              <T k="weigh" ic="⚖️" label="Weigh-in" />
+              <T k="waist" ic="📏" label="Waist and monthly check" />
+              <T k="log" ic="📝" label="Log reminder" />
+              <T k="rest" ic="🧠" label="Rest over" />
+              <div className="srow" onClick={A.testPush}><span className="sic">🧪</span>Send a test<span className="sval nochev">in 15 s</span></div>
+              <div className="srow" style={{ color: "var(--mu)" }} onClick={A.turnPushOff}><span className="sic">🔕</span>Turn off on this iPhone</div>
+            </>}
+          </>;
+        })()}
+      </div>
+
       <div className="slbl">DATA</div>
       <div className="sgrp">
         <Row k="st" ic="🏁" label="Start" value={fmtD(S.start) + " · " + fmtKg(S.startWeight) + " kg"} />
