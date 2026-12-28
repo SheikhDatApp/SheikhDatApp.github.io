@@ -8,7 +8,7 @@
 //     "YYYY-MM-DD": {
 //       _t: 1731000000000,              // last edit time (ms) — used to merge devices
 //       weight: 88.2, steps: 9000, kcal: 1850, protein: 182, fiber: 32, sleep: 7.5,
-//       swap: { k: "LA", with: "YYYY-MM-DD" },   // optional day switch
+//       swap: { k: "LA" },   // optional day switch (with: "YYYY-MM-DD" only across weeks)
 //       lifts: { bench: [ { w: 27.5, r: 8, done: true }, ... ], ... },   // keyed by exercise id
 //       walks: [ { type: "Park walk", min: 50, speed: 5.5, incline: 0, hr: 126, kcal: 202 } ]
 //     }
@@ -74,7 +74,7 @@ function migrateV5(p) {
 // Tidy-up (Dec 2026), run on every load so every device converges on the same clean data:
 //  · drops the old v5 backup (kept outside the app as the exported JSON)
 //  · past days (2+ days old): drops empty / half-filled sets that were never ticked, empty exercises, empty days
-//  · drops one-sided day swaps (partner doesn't point back)
+//  · drops day swaps that point at an unknown day or back to the planned one
 //  · fixes a known typo (pulldown 26 Aug: 80 reps → 8)
 // Schema stays v6 so an older cached copy of the app can still read it.
 function tidy(doc) {
@@ -84,7 +84,7 @@ function tidy(doc) {
   Object.keys(D).forEach(date => {
     let d = D[date];
     if (date === "2026-08-26" && d.lifts && d.lifts.pulldown) d = { ...d, lifts: { ...d.lifts, pulldown: d.lifts.pulldown.map(x => (x.r === 80 ? { ...x, r: 8 } : x)) } };
-    if (d.swap) { const p = D[d.swap.with]; if (!p || !p.swap || p.swap.with !== date) { d = { ...d }; delete d.swap; } }
+    if (d.swap && (!DAYS[d.swap.k] || d.swap.k === baseSched(date))) { d = { ...d }; delete d.swap; }
     if (date < cutoff) {
       if (d.lifts) {
         const L = {};

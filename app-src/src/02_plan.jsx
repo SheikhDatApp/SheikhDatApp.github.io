@@ -89,10 +89,12 @@ const DAYS = {
 const SCHEDULE = { 6: "UA", 0: "WALK", 1: "LA", 2: "UB", 3: "WALK", 4: "LB", 5: "REFEED" };
 // Exercises for a day in a phase (some are bulk-only)
 const exFor = (dayKey, phaseId) => DAYS[dayKey].ex.filter(e => !e.only || e.only === phaseId);
-let OVERRIDES = {}; // { "YYYY-MM-DD": { k: dayKey, with: otherDate } } — set from saved data on every render
+let OVERRIDES = {}; // { "YYYY-MM-DD": { k: dayKey } } (with: otherDate only when swapped across weeks) — set from saved data on every render
 const baseSched = date => SCHEDULE[dowOf(date)];
 const schedFor = date => (OVERRIDES[date] && DAYS[OVERRIDES[date].k] ? OVERRIDES[date].k : baseSched(date));
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
+const DAY_EMO = { UA: "🔺", UB: "🔺", LA: "🔻", LB: "🔻", WALK: "🚶‍♂️", REFEED: "😴" };
+const satOf = d => addDays(d, -((dowOf(d) + 1) % 7)); // Sat that starts the week
 
 const parseReps = r => { const m = String(r).match(/(\d+)\D+(\d+)/); if (m) return [parseInt(m[1]), parseInt(m[2])]; const k = parseInt(r) || 8; return [k, k]; };
 const ytUrl = n => "https://www.youtube.com/results?search_query=" + encodeURIComponent("jeff nippard " + n.replace(/\(.*?\)/g, "").replace(/ or .*/, "").replace("/", " ") + " tutorial");

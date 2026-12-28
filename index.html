@@ -472,6 +472,15 @@ let OVERRIDES = {};
 const baseSched = date => SCHEDULE[dowOf(date)];
 const schedFor = date => OVERRIDES[date] && DAYS[OVERRIDES[date].k] ? OVERRIDES[date].k : baseSched(date);
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
+const DAY_EMO = {
+  UA: "🔺",
+  UB: "🔺",
+  LA: "🔻",
+  LB: "🔻",
+  WALK: "🚶‍♂️",
+  REFEED: "😴"
+};
+const satOf = d => addDays(d, -((dowOf(d) + 1) % 7));
 const parseReps = r => {
   const m = String(r).match(/(\d+)\D+(\d+)/);
   if (m) return [parseInt(m[1]), parseInt(m[2])];
@@ -1129,14 +1138,11 @@ function tidy(doc) {
         } : x)
       }
     };
-    if (d.swap) {
-      const p = D[d.swap.with];
-      if (!p || !p.swap || p.swap.with !== date) {
-        d = {
-          ...d
-        };
-        delete d.swap;
-      }
+    if (d.swap && (!DAYS[d.swap.k] || d.swap.k === baseSched(date))) {
+      d = {
+        ...d
+      };
+      delete d.swap;
     }
     if (date < cutoff) {
       if (d.lifts) {
@@ -2288,22 +2294,22 @@ function App() {
     OVERRIDES = swapMap(d);
     const k1 = schedFor(d1),
       k2 = schedFor(d2);
+    const x = satOf(d1) !== satOf(d2);
     const s1 = k2 === baseSched(d1) ? null : {
         k: k2,
-        with: d2
+        ...(x ? {
+          with: d2
+        } : {})
       },
       s2 = k1 === baseSched(d2) ? null : {
         k: k1,
-        with: d1
+        ...(x ? {
+          with: d1
+        } : {})
       };
     return setSwap(setSwap(d, d1, s1), d2, s2);
   });
-  const resetDay = date => apply(d => {
-    const o = dayOf(d, date).swap;
-    let n = setSwap(d, date, null);
-    if (o && (dayOf(n, o.with).swap || {}).with === date) n = setSwap(n, o.with, null);
-    return n;
-  });
+  const restoreSwaps = snap => apply(d => snap.reduce((n, [x, s]) => setSwap(n, x, s || null), d));
   const setRefeed = date => apply(d => {
     let n = d;
     weekDates(date).forEach(x => {
@@ -2341,12 +2347,19 @@ function App() {
   const dismissMissed = date => apply(d => setDayField(d, date, "missedOk", true));
   const resetWeek = dates => apply(d => {
     let n = d;
+    const all = new Set(dates);
+    Object.keys(n.days || {}).forEach(x => {
+      const s = n.days[x].swap;
+      if (s && s.with && dates.includes(s.with)) all.add(x);
+    });
     dates.forEach(x => {
-      const o = dayOf(n, x).swap;
-      if (o) {
-        n = setSwap(n, x, null);
-        if ((dayOf(n, o.with).swap || {}).with === x) n = setSwap(n, o.with, null);
-      }
+      const s = dayOf(n, x).swap;
+      if (s && s.with) all.add(s.with);
+    });
+    all.forEach(x => {
+      if (dayOf(n, x).swap) n = setSwap(n, x, null);
+    });
+    dates.forEach(x => {
       if (dayOf(n, x).refeed) n = setDayField(n, x, "refeed", undefined);
     });
     return n;
@@ -2456,7 +2469,7 @@ function App() {
     setRefeed,
     setWaistOn,
     swapDays,
-    resetDay,
+    restoreSwaps,
     setSet,
     setsOn,
     setDaily,
@@ -2802,8 +2815,8 @@ button.chip,a.chip{cursor:pointer}
 .tile .num-input.bare::placeholder{color:var(--dim)}
 .dstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .dbt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:12px;cursor:pointer;position:relative;background:none;border:none;color:var(--tx);font-family:inherit}
-.dbt .n{font-size:10px;color:var(--dim);font-weight:600}.dbt .x{font-size:15px;font-weight:700}.dbt .k{width:6px;height:6px;border-radius:50%}
-.dbt.on{background:var(--card2)}.dbt.t .x{color:var(--acc)}
+.dbt .n{font-size:10px;color:var(--dim);font-weight:600}.dbt .x{font-size:15px;font-weight:700}.dbt .k{font-size:11px;line-height:12px;height:12px;display:flex;align-items:center;gap:1px}.dbt .k b{font-size:9px;font-weight:700;color:var(--dim)}
+.dbt.on{background:var(--card2)}.dbt.sh{outline:1px dashed var(--line);outline-offset:-2px}.dbt.pk{outline:2px solid var(--acc);background:var(--card2)}.dbt.t .x{color:var(--acc)}
 .dbt .mk{position:absolute;top:2px;right:4px;font-size:9px}.dbt .ml{position:absolute;top:3px;left:5px;font-size:9px;color:var(--lo)}
 .exc{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .exh{display:flex;align-items:center;gap:12px;padding:13px 14px;cursor:pointer}
@@ -3300,9 +3313,29 @@ function TodayScreen() {
   const pick = d => {
     setSelDate(d === today ? null : d);
     setEditDate(null);
-    setSwapOpen(false);
   };
-  const [swapOpen, setSwapOpen] = useState(false);
+  const [shuf, setShuf] = useState(false);
+  const [pickA, setPickA] = useState(null);
+  const [hist, setHist] = useState([]);
+  const endShuf = () => {
+    setShuf(false);
+    setPickA(null);
+    setHist([]);
+  };
+  const tapShuf = d => {
+    if (!pickA) return setPickA(d);
+    if (pickA === d) return setPickA(null);
+    setHist(h => [...h, [[pickA, dayOf(D, pickA).swap], [d, dayOf(D, d).swap]]]);
+    A.swapDays(pickA, d);
+    setPickA(null);
+  };
+  const undoShuf = () => {
+    const last = hist[hist.length - 1];
+    if (!last) return;
+    A.restoreSwaps(last);
+    setHist(hist.slice(0, -1));
+    setPickA(null);
+  };
   const dow = dowOf(date);
   const dayKey = schedFor(date);
   const day = DAYS[dayKey];
@@ -3431,12 +3464,50 @@ function TodayScreen() {
     className: "mu",
     style: {
       cursor: "pointer",
-      padding: "2px 4px"
+      padding: "2px 4px",
+      visibility: shuf && wOff >= 1 ? "hidden" : "visible"
     },
-    onClick: () => setWOff(wOff + 1)
-  }, "‹"), React.createElement("span", {
+    onClick: () => {
+      setWOff(wOff + 1);
+      setPickA(null);
+    }
+  }, "‹"), shuf ? React.createElement("span", {
     className: "dim"
-  }, wOff === 0 ? "This week" : wOff === 1 ? "Last week" : wOff + " weeks ago", weekHasChanges && React.createElement("span", null, " · ", React.createElement("a", {
+  }, React.createElement("b", {
+    style: {
+      color: "var(--acc)"
+    }
+  }, pickA ? "Now tap where it goes" : "Tap 2 days to swap"), hist.length > 0 && React.createElement(React.Fragment, null, " · ", React.createElement("a", {
+    className: "lnk",
+    style: {
+      textDecoration: "none"
+    },
+    onClick: undoShuf
+  }, "↶ undo")), weekHasChanges && React.createElement(React.Fragment, null, " · ", React.createElement("a", {
+    className: "lnk",
+    style: {
+      textDecoration: "none"
+    },
+    onClick: () => {
+      A.resetWeek(strip);
+      setHist([]);
+      setPickA(null);
+    }
+  }, "↺ reset")), " · ", React.createElement("a", {
+    className: "lnk",
+    style: {
+      textDecoration: "none"
+    },
+    onClick: endShuf
+  }, "✓ done")) : React.createElement("span", {
+    className: "dim"
+  }, wOff === 0 ? "This week" : wOff === 1 ? "Last week" : wOff + " weeks ago", wOff <= 1 && React.createElement(React.Fragment, null, " · ", React.createElement("a", {
+    className: "lnk",
+    style: {
+      textDecoration: "none"
+    },
+    onClick: () => setShuf(true)
+  }, "⇄ shuffle")), weekHasChanges && React.createElement(React.Fragment, null, " · ", React.createElement("a", {
     className: "lnk",
     style: {
       textDecoration: "none"
@@ -3449,7 +3520,10 @@ function TodayScreen() {
       padding: "2px 4px",
       visibility: wOff > 0 ? "visible" : "hidden"
     },
-    onClick: () => setWOff(Math.max(0, wOff - 1))
+    onClick: () => {
+      setWOff(Math.max(0, wOff - 1));
+      setPickA(null);
+    }
   }, "›")), React.createElement("div", {
     className: "dstrip"
   }, strip.map(d => {
@@ -3458,8 +3532,8 @@ function TodayScreen() {
     const done = dd.kind === "lift" ? liftedOn(D, d) : walkMinIn(D, d, d) > 0;
     return React.createElement("button", {
       key: d,
-      className: "dbt" + (d === date ? " on" : "") + (d === today ? " t" : ""),
-      onClick: () => pick(d)
+      className: "dbt" + (shuf ? " sh" + (d === pickA ? " pk" : "") : d === date ? " on" : "") + (d === today ? " t" : ""),
+      onClick: () => shuf ? tapShuf(d) : pick(d)
     }, OVERRIDES[d] && React.createElement("span", {
       className: "ml"
     }, "⇄"), A.isRefeed(d) ? React.createElement("span", {
@@ -3474,11 +3548,8 @@ function TodayScreen() {
     }, DAY_SHORT[dowOf(d)]), React.createElement("span", {
       className: "x"
     }, U(d).getUTCDate()), React.createElement("span", {
-      className: "k",
-      style: {
-        background: dd.color
-      }
-    }));
+      className: "k"
+    }, DAY_EMO[k], dd.kind === "lift" && React.createElement("b", null, k[1])));
   })), missed && React.createElement("div", {
     className: "tile",
     style: {
@@ -3548,13 +3619,7 @@ function TodayScreen() {
     style: {
       "--c": c
     }
-  }, x)), OVERRIDES[date] && React.createElement("a", {
-    className: "chip",
-    style: {
-      "--c": "var(--lo)"
-    },
-    onClick: () => A.resetDay(date)
-  }, "⇄ ", fmtD(OVERRIDES[date].with), " · undo"), A.refeedMoved(date) && React.createElement("a", {
+  }, x)), A.refeedMoved(date) && React.createElement("a", {
     className: "chip",
     style: {
       "--c": "var(--rf)"
@@ -3590,52 +3655,20 @@ function TodayScreen() {
     onClick: () => setEditDate(null)
   }, "✓ Done"), dayMenu && date >= addDays(today, -7) && React.createElement("button", {
     className: "btn sm",
-    onClick: () => setSwapOpen(!swapOpen)
+    onClick: () => {
+      setWOff(satOf(date) === satOf(today) ? 0 : 1);
+      setShuf(true);
+      setPickA(date);
+      setHist([]);
+      setDayMenu(false);
+    }
   }, "⇄ Switch day"), dayMenu && date >= addDays(today, -7) && !A.isRefeed(date) && React.createElement("button", {
     className: "btn sm",
     onClick: () => {
       A.setRefeed(date);
       setDayMenu(false);
     }
-  }, "🍕 Refeed here")), swapOpen && React.createElement("div", {
-    className: "tile"
-  }, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 11,
-      marginBottom: 8
-    }
-  }, "Swap ", day.name, " with:"), React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "repeat(5,1fr)",
-      gap: 6
-    }
-  }, Array.from({
-    length: 11
-  }, (_, i) => addDays(date, i - 3)).filter(d => d !== date).map(d => {
-    const dd = DAYS[schedFor(d)];
-    return React.createElement("button", {
-      key: d,
-      className: "dbt",
-      style: {
-        background: "var(--card2)"
-      },
-      onClick: () => {
-        A.swapDays(date, d);
-        setSwapOpen(false);
-        setDayMenu(false);
-      }
-    }, React.createElement("span", {
-      className: "n"
-    }, DAY_SHORT[dowOf(d)], " ", U(d).getUTCDate()), React.createElement("span", {
-      style: {
-        fontSize: 10,
-        fontWeight: 700,
-        color: dd.color
-      }
-    }, dd.short));
-  }))), !preview && React.createElement(React.Fragment, null, React.createElement("div", {
+  }, "🍕 Refeed here")), !preview && React.createElement(React.Fragment, null, React.createElement("div", {
     "data-go": "weight"
   }), React.createElement(Lbl, {
     right: `${doneCount}/${todos.length}`

@@ -11,8 +11,13 @@ function TodayScreen() {
   const [wOff, setWOff] = useState(() => (date < addDays(today, -((dowOf(today) + 1) % 7)) ? 1 : 0));
   const editing = date !== today && editDate === date && date < today;
   const preview = date !== today && !editing;
-  const pick = d => { setSelDate(d === today ? null : d); setEditDate(null); setSwapOpen(false); };
-  const [swapOpen, setSwapOpen] = useState(false);
+  const pick = d => { setSelDate(d === today ? null : d); setEditDate(null); };
+  // shuffle: tap two days in the strip to swap them; undo steps back one swap
+  const [shuf, setShuf] = useState(false); const [pickA, setPickA] = useState(null); const [hist, setHist] = useState([]);
+  const endShuf = () => { setShuf(false); setPickA(null); setHist([]); };
+  const tapShuf = d => { if (!pickA) return setPickA(d); if (pickA === d) return setPickA(null);
+    setHist(h => [...h, [[pickA, dayOf(D, pickA).swap], [d, dayOf(D, d).swap]]]); A.swapDays(pickA, d); setPickA(null); };
+  const undoShuf = () => { const last = hist[hist.length - 1]; if (!last) return; A.restoreSwaps(last); setHist(hist.slice(0, -1)); setPickA(null); };
   const dow = dowOf(date);
   const dayKey = schedFor(date); const day = DAYS[dayKey];
   const isLift = day.kind === "lift";
@@ -82,17 +87,23 @@ function TodayScreen() {
     <>
       {/* week strip */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, marginTop: 2 }}>
-        <a className="mu" style={{ cursor: "pointer", padding: "2px 4px" }} onClick={() => setWOff(wOff + 1)}>‹</a>
-        <span className="dim">{wOff === 0 ? "This week" : wOff === 1 ? "Last week" : wOff + " weeks ago"}{weekHasChanges && <span> · <a className="lnk" style={{ textDecoration: "none" }} onClick={() => A.resetWeek(strip)}>↺ reset</a></span>}</span>
-        <a className="mu" style={{ cursor: "pointer", padding: "2px 4px", visibility: wOff > 0 ? "visible" : "hidden" }} onClick={() => setWOff(Math.max(0, wOff - 1))}>›</a>
+        <a className="mu" style={{ cursor: "pointer", padding: "2px 4px", visibility: shuf && wOff >= 1 ? "hidden" : "visible" }} onClick={() => { setWOff(wOff + 1); setPickA(null); }}>‹</a>
+        {shuf ? <span className="dim"><b style={{ color: "var(--acc)" }}>{pickA ? "Now tap where it goes" : "Tap 2 days to swap"}</b>
+            {hist.length > 0 && <> · <a className="lnk" style={{ textDecoration: "none" }} onClick={undoShuf}>↶ undo</a></>}
+            {weekHasChanges && <> · <a className="lnk" style={{ textDecoration: "none" }} onClick={() => { A.resetWeek(strip); setHist([]); setPickA(null); }}>↺ reset</a></>}
+            {" · "}<a className="lnk" style={{ textDecoration: "none" }} onClick={endShuf}>✓ done</a></span>
+          : <span className="dim">{wOff === 0 ? "This week" : wOff === 1 ? "Last week" : wOff + " weeks ago"}
+            {wOff <= 1 && <> · <a className="lnk" style={{ textDecoration: "none" }} onClick={() => setShuf(true)}>⇄ shuffle</a></>}
+            {weekHasChanges && <> · <a className="lnk" style={{ textDecoration: "none" }} onClick={() => A.resetWeek(strip)}>↺ reset</a></>}</span>}
+        <a className="mu" style={{ cursor: "pointer", padding: "2px 4px", visibility: wOff > 0 ? "visible" : "hidden" }} onClick={() => { setWOff(Math.max(0, wOff - 1)); setPickA(null); }}>›</a>
       </div>
       <div className="dstrip">
         {strip.map(d => { const k = schedFor(d); const dd = DAYS[k]; const done = dd.kind === "lift" ? liftedOn(D, d) : walkMinIn(D, d, d) > 0;
           return (
-            <button key={d} className={"dbt" + (d === date ? " on" : "") + (d === today ? " t" : "")} onClick={() => pick(d)}>
+            <button key={d} className={"dbt" + (shuf ? " sh" + (d === pickA ? " pk" : "") : d === date ? " on" : "") + (d === today ? " t" : "")} onClick={() => (shuf ? tapShuf(d) : pick(d))}>
               {OVERRIDES[d] && <span className="ml">⇄</span>}
               {A.isRefeed(d) ? <span className="mk">🍕</span> : done && <span className="mk" style={{ color: "var(--ok)" }}>✓</span>}
-              <span className="n">{DAY_SHORT[dowOf(d)]}</span><span className="x">{U(d).getUTCDate()}</span><span className="k" style={{ background: dd.color }} />
+              <span className="n">{DAY_SHORT[dowOf(d)]}</span><span className="x">{U(d).getUTCDate()}</span><span className="k">{DAY_EMO[k]}{dd.kind === "lift" && <b>{k[1]}</b>}</span>
             </button>
           ); })}
       </div>
@@ -113,7 +124,6 @@ function TodayScreen() {
           <div className="h" style={{ fontSize: 34, color: day.color, marginTop: 2 }}>{day.name}</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
             {tags.map(([x, c]) => <span key={x} className="chip" style={{ "--c": c }}>{x}</span>)}
-            {OVERRIDES[date] && <a className="chip" style={{ "--c": "var(--lo)" }} onClick={() => A.resetDay(date)}>⇄ {fmtD(OVERRIDES[date].with)} · undo</a>}
             {A.refeedMoved(date) && <a className="chip" style={{ "--c": "var(--rf)" }} onClick={() => A.resetRefeed(date)}>🍕 moved · undo</a>}
           </div>
         </div>
@@ -124,17 +134,8 @@ function TodayScreen() {
           {date !== today && <button className="btn sm" onClick={() => { setSelDate(null); setEditDate(null); setWOff(0); }}>↩ Today</button>}
           {date < today && !editing && <button className="btn sm primary" onClick={() => setEditDate(date)}>✎ Log this day</button>}
           {editing && <button className="btn sm" onClick={() => setEditDate(null)}>✓ Done</button>}
-          {dayMenu && date >= addDays(today, -7) && <button className="btn sm" onClick={() => setSwapOpen(!swapOpen)}>⇄ Switch day</button>}
+          {dayMenu && date >= addDays(today, -7) && <button className="btn sm" onClick={() => { setWOff(satOf(date) === satOf(today) ? 0 : 1); setShuf(true); setPickA(date); setHist([]); setDayMenu(false); }}>⇄ Switch day</button>}
           {dayMenu && date >= addDays(today, -7) && !A.isRefeed(date) && <button className="btn sm" onClick={() => { A.setRefeed(date); setDayMenu(false); }}>🍕 Refeed here</button>}
-        </div>
-      )}
-      {swapOpen && (
-        <div className="tile">
-          <div className="dim" style={{ fontSize: 11, marginBottom: 8 }}>Swap {day.name} with:</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6 }}>
-            {Array.from({ length: 11 }, (_, i) => addDays(date, i - 3)).filter(d => d !== date).map(d => { const dd = DAYS[schedFor(d)];
-              return <button key={d} className="dbt" style={{ background: "var(--card2)" }} onClick={() => { A.swapDays(date, d); setSwapOpen(false); setDayMenu(false); }}><span className="n">{DAY_SHORT[dowOf(d)]} {U(d).getUTCDate()}</span><span style={{ fontSize: 10, fontWeight: 700, color: dd.color }}>{dd.short}</span></button>; })}
-          </div>
         </div>
       )}
 
