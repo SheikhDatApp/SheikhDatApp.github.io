@@ -101,7 +101,7 @@ function TodayScreen() {
         {strip.map(d => { const k = schedFor(d); const dd = DAYS[k]; const done = dd.kind === "lift" ? liftedOn(D, d) : walkMinIn(D, d, d) > 0;
           return (
             <button key={d} className={"dbt" + (shuf ? " sh" + (d === pickA ? " pk" : "") : d === date ? " on" : "") + (d === today ? " t" : "")} onClick={() => (shuf ? tapShuf(d) : pick(d))}>
-              {OVERRIDES[d] && <span className="ml">⇄</span>}
+              {shuf && OVERRIDES[d] && <span className="ml">⇄</span>}
               {A.isRefeed(d) ? <span className="mk">🍕</span> : done && <span className="mk" style={{ color: "var(--ok)" }}>✓</span>}
               <span className="n">{DAY_SHORT[dowOf(d)]}</span><span className="x">{U(d).getUTCDate()}</span><span className="k">{DAY_EMO[k]}{dd.kind === "lift" && <b>{k[1]}</b>}</span>
             </button>

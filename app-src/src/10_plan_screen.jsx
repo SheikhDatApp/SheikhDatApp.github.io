@@ -206,7 +206,6 @@ function PlanScreen() {
         {ruleSel != null && <div className="sub mu" style={{ fontSize: 12 }}>{rules[ruleSel][3]}</div>}
       </div>}
 
-      {A.planSheet && <SettingsSheet />}
     </>
   );
 }

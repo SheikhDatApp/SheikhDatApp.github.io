@@ -64,8 +64,8 @@ function WeekScreen() {
 
       <Card>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <H>WEEK {phaseWeek >= 1 ? Math.min(phaseWeek, ph.weeks) : 1}</H>
-          <span className="mu" style={{ fontSize: 11 }}>{fmtD(from)} – {fmtD(to)}{isDeload ? " · DELOAD" : ""}</span>
+          <H>{fmtD(from)} – {fmtD(to)}</H>
+          {isDeload && <span className="mu" style={{ fontSize: 11 }}>DELOAD</span>}
         </div>
         <div style={{ display: "flex", gap: 6, marginTop: 14 }}>
           {days7.map(d => {
@@ -75,14 +75,14 @@ function WeekScreen() {
               <div key={d} style={{ flex: 1, textAlign: "center" }}>
                 <div className="dim" style={{ fontSize: 9, fontWeight: 700 }}>{DAY_SHORT[dowOf(d)].toUpperCase()}</div>
                 <div style={{ margin: "5px auto", width: 30, height: 30, borderRadius: "50%", border: "2px solid " + (ok ? "var(--ok)" : d === today ? "var(--acc)" : "var(--line)"), background: ok ? "var(--ok)" : "transparent", color: "#04201c", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", opacity: fut ? .45 : 1 }}>{ok ? "✓" : ""}</div>
-                <div style={{ fontSize: 8, fontWeight: 700, color: dd.color }}>{dd.short}</div>
+                <div className="dbt" style={{ padding: 0 }}><span className="k">{DAY_EMO[k]}{dd.kind === "lift" && <b>{k[1]}</b>}</span></div>
               </div>
             );
           })}
         </div>
       </Card>
 
-      <Lbl right={fmtD(from) + " – " + fmtD(to)}>VS LAST WEEK</Lbl>
+      <Lbl>VS LAST WEEK</Lbl>
       <div className="g2">
         {rows.filter(r => r.label !== "Avg protein").map(r => {
           let delta = null, col = "var(--dim)";

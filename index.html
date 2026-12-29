@@ -2704,15 +2704,7 @@ function App() {
       width: 8,
       height: 8
     }
-  })), window._sb && user && view !== "plan" && React.createElement("button", {
-    className: "ghost",
-    style: {
-      border: "none",
-      padding: 4,
-      fontSize: 11
-    },
-    onClick: handleSignOut
-  }, "Sign out"), view === "plan" && React.createElement("button", {
+  })), React.createElement("button", {
     className: "gear",
     title: "Settings",
     onClick: () => setPlanSheet(true)
@@ -2731,7 +2723,7 @@ function App() {
     d: "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
   })))))), React.createElement("main", {
     className: "main"
-  }, view === "today" && React.createElement(TodayScreen, null), rest && React.createElement(RestTimer, null), view === "week" && React.createElement(WeekScreen, null), view === "progress" && React.createElement(ProgressScreen, null), view === "plan" && React.createElement(PlanScreen, null)), React.createElement("nav", {
+  }, view === "today" && React.createElement(TodayScreen, null), rest && React.createElement(RestTimer, null), view === "week" && React.createElement(WeekScreen, null), view === "progress" && React.createElement(ProgressScreen, null), view === "plan" && React.createElement(PlanScreen, null)), planSheet && React.createElement(SettingsSheet, null), React.createElement("nav", {
     className: "tabbar"
   }, [["today", "Today"], ["week", "Week"], ["progress", "Progress"], ["plan", "Plan"]].map(([k, l]) => React.createElement("button", {
     key: k,
@@ -3534,7 +3526,7 @@ function TodayScreen() {
       key: d,
       className: "dbt" + (shuf ? " sh" + (d === pickA ? " pk" : "") : d === date ? " on" : "") + (d === today ? " t" : ""),
       onClick: () => shuf ? tapShuf(d) : pick(d)
-    }, OVERRIDES[d] && React.createElement("span", {
+    }, shuf && OVERRIDES[d] && React.createElement("span", {
       className: "ml"
     }, "⇄"), A.isRefeed(d) ? React.createElement("span", {
       className: "mk"
@@ -4859,12 +4851,12 @@ function WeekScreen() {
       justifyContent: "space-between",
       alignItems: "baseline"
     }
-  }, React.createElement(H, null, "WEEK ", phaseWeek >= 1 ? Math.min(phaseWeek, ph.weeks) : 1), React.createElement("span", {
+  }, React.createElement(H, null, fmtD(from), " – ", fmtD(to)), isDeload && React.createElement("span", {
     className: "mu",
     style: {
       fontSize: 11
     }
-  }, fmtD(from), " – ", fmtD(to), isDeload ? " · DELOAD" : "")), React.createElement("div", {
+  }, "DELOAD")), React.createElement("div", {
     style: {
       display: "flex",
       gap: 6,
@@ -4906,15 +4898,14 @@ function WeekScreen() {
         opacity: fut ? .45 : 1
       }
     }, ok ? "✓" : ""), React.createElement("div", {
+      className: "dbt",
       style: {
-        fontSize: 8,
-        fontWeight: 700,
-        color: dd.color
+        padding: 0
       }
-    }, dd.short));
-  }))), React.createElement(Lbl, {
-    right: fmtD(from) + " – " + fmtD(to)
-  }, "VS LAST WEEK"), React.createElement("div", {
+    }, React.createElement("span", {
+      className: "k"
+    }, DAY_EMO[k], dd.kind === "lift" && React.createElement("b", null, k[1]))));
+  }))), React.createElement(Lbl, null, "VS LAST WEEK"), React.createElement("div", {
     className: "g2"
   }, rows.filter(r => r.label !== "Avg protein").map(r => {
     let delta = null,
@@ -6161,7 +6152,7 @@ function PlanScreen() {
     style: {
       fontSize: 12
     }
-  }, rules[ruleSel][3])), A.planSheet && React.createElement(SettingsSheet, null));
+  }, rules[ruleSel][3])));
 }
 function SettingsSheet() {
   const A = useContext(Ctx);
