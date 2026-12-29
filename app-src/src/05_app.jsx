@@ -311,10 +311,14 @@ function App() {
   const setSub = (origId, altId) => apply(d => editDay(d, logRef.current, x => { const subs = { ...(x.subs || {}) }; if (altId) subs[origId] = altId; else delete subs[origId]; return { ...x, subs: Object.keys(subs).length ? subs : undefined }; }));
   const exListFor = (dayKey, date) => { const subs = dayOf(D, date).subs || {}; return exFor(dayKey, phaseId).map(e => subs[e.id] ? { ...e, ...altDef(subs[e.id]), id: subs[e.id], orig: e, start: undefined } : e); };
   const dismissMissed = date => apply(d => setDayField(d, date, "missedOk", true));
-  const resetWeek = dates => apply(d => { let n = d; const all = new Set(dates);
-    Object.keys(n.days || {}).forEach(x => { const s = n.days[x].swap; if (s && s.with && dates.includes(s.with)) all.add(x); });
-    dates.forEach(x => { const s = dayOf(n, x).swap; if (s && s.with) all.add(s.with); });
-    all.forEach(x => { if (dayOf(n, x).swap) n = setSwap(n, x, null); });
+  // back to plan, but trained (locked) days keep their workout; the rest of the week gets what's left
+  const resetWeek = (dates, locked = []) => apply(d => { let n = d; OVERRIDES = swapMap(n);
+    const lk = new Set(locked.filter(x => dates.includes(x))), free = dates.filter(x => !lk.has(x));
+    const give = resetPlan(dates, [...lk]);
+    const out = new Set(); free.forEach(x => { const s = dayOf(n, x).swap; if (s && s.with && !dates.includes(s.with)) out.add(s.with); });
+    Object.keys(n.days || {}).forEach(x => { const s = n.days[x].swap; if (s && s.with && free.includes(s.with) && !dates.includes(x)) out.add(x); });
+    out.forEach(x => { if (dayOf(n, x).swap) n = setSwap(n, x, null); });
+    free.forEach(x => { const k = give[x]; n = setSwap(n, x, k === baseSched(x) ? null : { k }); });
     dates.forEach(x => { if (dayOf(n, x).refeed) n = setDayField(n, x, "refeed", undefined); }); return n; });
   // optional comments, exported with your data
   // how the last set felt: "e" easy · "r" right · "h" grinder — tunes the next target

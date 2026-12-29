@@ -74,7 +74,7 @@ button.chip,a.chip{cursor:pointer}
 .dstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .dbt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:12px;cursor:pointer;position:relative;background:none;border:none;color:var(--tx);font-family:inherit}
 .dbt .n{font-size:10px;color:var(--dim);font-weight:600}.dbt .x{font-size:15px;font-weight:700}.dbt .k{font-size:11px;line-height:12px;height:12px;display:flex;align-items:center;gap:1px}.dbt .k b{font-size:9px;font-weight:700;color:var(--dim)}
-.dbt.on{background:var(--card2)}.dbt.sh{outline:1px dashed var(--line);outline-offset:-2px}.dbt.pk{outline:2px solid var(--acc);background:var(--card2)}.dbt.t .x{color:var(--acc)}
+.dbt.on{background:var(--card2)}.dbt.sh{outline:1px dashed var(--line);outline-offset:-2px}.dbt.lk{opacity:.4;cursor:default}.dbt.pk{outline:2px solid var(--acc);background:var(--card2)}.dbt.t .x{color:var(--acc)}
 .dbt .mk{position:absolute;top:2px;right:4px;font-size:9px}.dbt .ml{position:absolute;top:3px;left:5px;font-size:9px;color:var(--lo)}
 .exc{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .exh{display:flex;align-items:center;gap:12px;padding:13px 14px;cursor:pointer}

@@ -15,7 +15,9 @@ function TodayScreen() {
   // shuffle: tap two days in the strip to swap them; undo steps back one swap
   const [shuf, setShuf] = useState(false); const [pickA, setPickA] = useState(null); const [hist, setHist] = useState([]);
   const endShuf = () => { setShuf(false); setPickA(null); setHist([]); };
-  const tapShuf = d => { if (!pickA) return setPickA(d); if (pickA === d) return setPickA(null);
+  // trained days (✓) are locked: their logged workout stays on the date it was done
+  const trained = d => liftedOn(D, d) || (DAYS[schedFor(d)].kind !== "lift" && walkMinIn(D, d, d) > 0);
+  const tapShuf = d => { if (trained(d)) return; if (!pickA) return setPickA(d); if (pickA === d) return setPickA(null);
     setHist(h => [...h, [[pickA, dayOf(D, pickA).swap], [d, dayOf(D, d).swap]]]); A.swapDays(pickA, d); setPickA(null); };
   const undoShuf = () => { const last = hist[hist.length - 1]; if (!last) return; A.restoreSwaps(last); setHist(hist.slice(0, -1)); setPickA(null); };
   const dow = dowOf(date);
@@ -63,7 +65,7 @@ function TodayScreen() {
       if (d >= A.P.start && DAYS[k].kind === "lift" && !liftedOn(D, d) && !dayOf(D, d).missedOk) return { d, k }; }
     return null;
   })();
-  const weekHasChanges = strip.some(d => OVERRIDES[d] || dayOf(D, d).refeed);
+  const weekHasChanges = (() => { const g = resetPlan(strip, strip.filter(trained)); return strip.some(d => (g[d] && g[d] !== schedFor(d)) || dayOf(D, d).refeed); })();
 
   const banner = phaseDone ? { c: "var(--lo)", t: `${ph.name} phase complete`, b: phaseWeek > ph.weeks ? "Time for the final measurements, then decide: extend or start the next phase (Plan tab)." : "" }
     : phaseWeek === 0 ? { c: "var(--acc)", t: `${ph.name} starts ${fmtDL(A.P.start)}`, b: `${DAYS[schedFor(A.P.start)].name} is day 1: 1,850 kcal and 170 g protein start that morning. Week 1 lifts at 90% of your best.` }
@@ -90,18 +92,18 @@ function TodayScreen() {
         <a className="mu" style={{ cursor: "pointer", padding: "2px 4px", visibility: shuf && wOff >= 1 ? "hidden" : "visible" }} onClick={() => { setWOff(wOff + 1); setPickA(null); }}>‹</a>
         {shuf ? <span className="dim"><b style={{ color: "var(--acc)" }}>{pickA ? "Now tap where it goes" : "Tap 2 days to swap"}</b>
             {hist.length > 0 && <> · <a className="lnk" style={{ textDecoration: "none" }} onClick={undoShuf}>↶ undo</a></>}
-            {weekHasChanges && <> · <a className="lnk" style={{ textDecoration: "none" }} onClick={() => { A.resetWeek(strip); setHist([]); setPickA(null); }}>↺ reset</a></>}
+            {weekHasChanges && <> · <a className="lnk" style={{ textDecoration: "none" }} onClick={() => { A.resetWeek(strip, strip.filter(trained)); setHist([]); setPickA(null); }}>↺ reset</a></>}
             {" · "}<a className="lnk" style={{ textDecoration: "none" }} onClick={endShuf}>✓ done</a></span>
           : <span className="dim">{wOff === 0 ? "This week" : wOff === 1 ? "Last week" : wOff + " weeks ago"}
             {wOff <= 1 && <> · <a className="lnk" style={{ textDecoration: "none" }} onClick={() => setShuf(true)}>⇄ shuffle</a></>}
-            {weekHasChanges && <> · <a className="lnk" style={{ textDecoration: "none" }} onClick={() => A.resetWeek(strip)}>↺ reset</a></>}</span>}
+            {weekHasChanges && <> · <a className="lnk" style={{ textDecoration: "none" }} onClick={() => A.resetWeek(strip, strip.filter(trained))}>↺ reset</a></>}</span>}
         <a className="mu" style={{ cursor: "pointer", padding: "2px 4px", visibility: wOff > 0 ? "visible" : "hidden" }} onClick={() => { setWOff(Math.max(0, wOff - 1)); setPickA(null); }}>›</a>
       </div>
       <div className="dstrip">
         {strip.map(d => { const k = schedFor(d); const dd = DAYS[k]; const done = dd.kind === "lift" ? liftedOn(D, d) : walkMinIn(D, d, d) > 0;
           return (
-            <button key={d} className={"dbt" + (shuf ? " sh" + (d === pickA ? " pk" : "") : d === date ? " on" : "") + (d === today ? " t" : "")} onClick={() => (shuf ? tapShuf(d) : pick(d))}>
-              {shuf && OVERRIDES[d] && <span className="ml">⇄</span>}
+            <button key={d} className={"dbt" + (shuf ? " sh" + (d === pickA ? " pk" : "") + (trained(d) ? " lk" : "") : d === date ? " on" : "") + (d === today ? " t" : "")} onClick={() => (shuf ? tapShuf(d) : pick(d))}>
+              {shuf && (trained(d) ? <span className="ml">🔒</span> : OVERRIDES[d] && <span className="ml">⇄</span>)}
               {A.isRefeed(d) ? <span className="mk">🍕</span> : done && <span className="mk" style={{ color: "var(--ok)" }}>✓</span>}
               <span className="n">{DAY_SHORT[dowOf(d)]}</span><span className="x">{U(d).getUTCDate()}</span><span className="k">{DAY_EMO[k]}{dd.kind === "lift" && <b>{k[1]}</b>}</span>
             </button>
@@ -134,7 +136,7 @@ function TodayScreen() {
           {date !== today && <button className="btn sm" onClick={() => { setSelDate(null); setEditDate(null); setWOff(0); }}>↩ Today</button>}
           {date < today && !editing && <button className="btn sm primary" onClick={() => setEditDate(date)}>✎ Log this day</button>}
           {editing && <button className="btn sm" onClick={() => setEditDate(null)}>✓ Done</button>}
-          {dayMenu && date >= addDays(today, -7) && <button className="btn sm" onClick={() => { setWOff(satOf(date) === satOf(today) ? 0 : 1); setShuf(true); setPickA(date); setHist([]); setDayMenu(false); }}>⇄ Switch day</button>}
+          {dayMenu && date >= addDays(today, -7) && !trained(date) && <button className="btn sm" onClick={() => { setWOff(satOf(date) === satOf(today) ? 0 : 1); setShuf(true); setPickA(date); setHist([]); setDayMenu(false); }}>⇄ Switch day</button>}
           {dayMenu && date >= addDays(today, -7) && !A.isRefeed(date) && <button className="btn sm" onClick={() => { A.setRefeed(date); setDayMenu(false); }}>🍕 Refeed here</button>}
         </div>
       )}

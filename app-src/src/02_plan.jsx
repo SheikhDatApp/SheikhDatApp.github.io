@@ -94,6 +94,11 @@ const baseSched = date => SCHEDULE[dowOf(date)];
 const schedFor = date => (OVERRIDES[date] && DAYS[OVERRIDES[date].k] ? OVERRIDES[date].k : baseSched(date));
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
 const DAY_EMO = { UA: "🔺", UB: "🔺", LA: "🔻", LB: "🔻", WALK: "🚶‍♂️", REFEED: "😴" };
+// what "reset" gives each untrained day: its planned workout if still free, else what's left of the week
+const resetPlan = (dates, locked) => { const lk = new Set(locked), free = dates.filter(x => !lk.has(x));
+  const pool = dates.map(baseSched); lk.forEach(x => { const i = pool.indexOf(schedFor(x)); if (i >= 0) pool.splice(i, 1); });
+  const give = {}; free.forEach(x => { const i = pool.indexOf(baseSched(x)); if (i >= 0) { give[x] = pool[i]; pool.splice(i, 1); } });
+  free.forEach(x => { if (!give[x]) give[x] = pool.shift() || baseSched(x); }); return give; };
 const satOf = d => addDays(d, -((dowOf(d) + 1) % 7)); // Sat that starts the week
 
 const parseReps = r => { const m = String(r).match(/(\d+)\D+(\d+)/); if (m) return [parseInt(m[1]), parseInt(m[2])]; const k = parseInt(r) || 8; return [k, k]; };
