@@ -60,6 +60,7 @@ table.t{width:100%;border-collapse:collapse;font-size:12px}table.t td,table.t th
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;letter-spacing:.6px;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--c,var(--acc)) 14%,transparent);color:var(--c,var(--acc));white-space:nowrap;border:none;font-family:inherit;cursor:default}
 button.chip,a.chip{cursor:pointer}
 .lbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--dim);margin:14px 2px 0;display:flex;justify-content:space-between;align-items:baseline}
+.wbar{height:4px;border-radius:9px;background:var(--line);overflow:hidden;margin:-2px 2px 2px}.wbar i{display:block;height:100%;border-radius:9px;background:var(--acc);transition:width .3s}
 .lbl b{color:var(--mu);font-weight:600;letter-spacing:0;font-size:11px}
 .hero{display:flex;align-items:center;gap:16px;padding:18px;border-radius:20px;background:linear-gradient(140deg,color-mix(in srgb,var(--c) 14%,transparent),var(--card) 60%);border:1px solid color-mix(in srgb,var(--c) 22%,transparent)}
 .ring{width:74px;height:74px;flex-shrink:0;position:relative}.ring span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
@@ -238,6 +239,24 @@ const beep = () => {
 };
 // "75s" → 75 · "60–90s" → 75 · "2–3 min" → 150
 const restSeconds = txt => { const n = String(txt || "").match(/\d+(\.\d+)?/g); if (!n) return 90; const v = n.reduce((a, b) => a + +b, 0) / n.length; return Math.round(/min/.test(txt) ? v * 60 : v); };
+// ---------- gym time estimate ----------
+// 3.5 s per rep (both sides for one-side moves) + plan rests + warm-ups + 1 min set-up per exercise + 5 min treadmill warm-up.
+// Counts only what is still to do, so with nothing ticked it is the whole session.
+const ONE_SIDE = ["cable_woodchop", "pallof_press"];
+const setSeconds = ex => { const n = (String(ex.r).match(/\d+/g) || [10]).map(Number); const v = (n[0] + (n[1] || n[0])) / 2; return (/sec/.test(ex.r) ? v : v * 3.5) * (ONE_SIDE.includes(ex.id) ? 2 : 1); };
+const gymSeconds = (list, setsFor, doneOf = () => 0, warmOf = () => 0) => {
+  const begun = list.some(ex => doneOf(ex) > 0); const warming = list.some(ex => warmOf(ex) > 0);
+  let t = begun || warming ? 0 : 300, first = !begun;
+  list.forEach(ex => {
+    const d = Math.min(doneOf(ex), setsFor(ex)), left = setsFor(ex) - d; if (!left) return;
+    const rest = restSeconds(ex.rest); t += left * setSeconds(ex) + (d ? left : left - 1) * rest;
+    if (!d) { const w = Math.max(0, (ex.wu || 0) - warmOf(ex)); t += 60 + (w ? w * 25 + (w - 1) * 45 + 90 : 0) + (first ? 0 : ex.wu ? 60 : rest); }
+    first = false;
+  });
+  return t;
+};
+const near5 = sec => Math.round(sec / 300) * 5;
+const fmtDur = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) : ""}`);
 function RestTimer() {
   const A = useContext(Ctx); const r = A.rest;
   const [, force] = useState(0); const beeped = useRef(false); const unpushed = useRef(false);

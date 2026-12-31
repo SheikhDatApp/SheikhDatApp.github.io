@@ -40,6 +40,7 @@ function TodayScreen() {
   const walkMin = walks.reduce((a, w) => a + (w.min || 0), 0);
   const walkTarget = dayKey === "WALK" ? cardioPlan.park : dayKey === "REFEED" ? 0 : cardioPlan.lift;
   const totalSets = isLift ? dayEx.reduce((a, e) => a + A.setsFor(e), 0) : 0;
+  const gymMin = isLift ? near5(gymSeconds(dayEx, A.setsFor)) : 0;
   const doneSets = isLift ? dayEx.reduce((a, e, ei) => a + Array.from({ length: A.setsFor(e) }).filter((_, si) => (A.setsOn(ld, e.id)[si] || {}).done).length, 0) : 0;
 
   const todos = [
@@ -124,6 +125,7 @@ function TodayScreen() {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: editing ? "var(--lo)" : "var(--dim)" }}>{editing ? "✎ LOGGING · " : preview ? "PREVIEW · " : ""}{DAY_NAMES[dow].toUpperCase()} {fmtD(date).toUpperCase()}</div>
           <div className="h" style={{ fontSize: 34, color: day.color, marginTop: 2 }}>{day.name}</div>
+          {isLift && (date >= today || editing) && <div className="dim" style={{ fontSize: 12, marginTop: 4 }}>⏱ <b style={{ color: "var(--tx)" }}>~{fmtDur(gymMin + walkTarget)}</b>{walkTarget > 0 && ` · lift ${gymMin} + treadmill ${walkTarget}`}</div>}
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
             {tags.map(([x, c]) => <span key={x} className="chip" style={{ "--c": c }}>{x}</span>)}
             {A.refeedMoved(date) && <a className="chip" style={{ "--c": "var(--rf)" }} onClick={() => A.resetRefeed(date)}>🍕 moved · undo</a>}
@@ -184,10 +186,17 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
   const [panel, setPanel] = useState({});
   const exNotes = dayOf(D, showDate).exNotes || {};
   const togglePanel = (id, p) => setPanel(x => ({ ...x, [id]: x[id] === p ? null : p }));
+  // live progress: sets ticked + time left, while logging (today or an older day)
+  const setsDone = ex => { const s = A.setsOn(showDate, ex.id); return Array.from({ length: A.setsFor(ex) }).filter((_, i) => (s[i] || {}).done).length; };
+  const allSets = exList.reduce((a, e) => a + A.setsFor(e), 0), did = exList.reduce((a, e) => a + setsDone(e), 0);
+  const leftSec = gymSeconds(exList, A.setsFor, setsDone, ex => ((dayOf(D, showDate).warm || {})[ex.id] || []).filter(w => w && w.done).length);
+  const leftMin = leftSec > 600 ? near5(leftSec) : Math.max(1, Math.round(leftSec / 60));
+  const leftTxt = did >= allSets ? " · done ✓" : ` · ~${fmtDur(leftMin)} left`;
   return (
     <>
       <div data-go="workout" />
-      <Lbl right={`${exList.length} exercises${isDeload ? " · ½ sets" : ""}`}>WORKOUT</Lbl>
+      <Lbl right={readOnly ? `${exList.length} exercises${isDeload ? " · ½ sets" : ""}` : `${did}/${allSets} sets${leftTxt}`}>WORKOUT</Lbl>
+      {!readOnly && <div className="wbar"><i style={{ width: (allSets ? did / allSets : 0) * 100 + "%" }} /></div>}
       {exList.map((ex, ei) => {
         const nS = A.setsFor(ex);
         const [rmin, rmax] = parseReps(ex.r);
