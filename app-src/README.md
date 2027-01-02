@@ -40,5 +40,5 @@ Automatic by date: CUT (start → day before Ramadan) → RAMADAN (gentle cut) �
 
 ## Releases and going back
 1. Raise `APP_VERSION` in `02_plan.jsx`, add an entry to `CHANGELOG.md`.
-2. Build, test, commit, then `git tag vN` and push with `--tags`.
+2. Build, test, commit, then `VERSIONS line vN` and push with `--tags`.
 3. To go back: `./restore.sh vN`, commit, push. Keep new data fields optional so older versions can still read the logs.

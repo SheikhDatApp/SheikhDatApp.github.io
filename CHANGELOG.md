@@ -1,6 +1,6 @@
 # Change log
 
-Newest first. Every release has a git tag (`v31`, `v30`, …). To go back: `./restore.sh v30`, then commit and push. Your logs live in Supabase and are not touched.
+Newest first. Every release is listed with its commit in `VERSIONS`. To go back: `./restore.sh v30`, then commit and push. Your logs live in Supabase and are not touched.
 
 ## v31 · 2 Jan 2027
 - Clean-up, the screens stay the same
