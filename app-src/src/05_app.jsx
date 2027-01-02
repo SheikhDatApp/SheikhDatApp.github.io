@@ -312,6 +312,7 @@ function App() {
   const setPair = on => apply(d => setDayField(d, logRef.current, "pair", on)); // arms pair on/off for one day
   const setSub = (origId, altId) => apply(d => editDay(d, logRef.current, x => { const subs = { ...(x.subs || {}) }; if (altId) subs[origId] = altId; else delete subs[origId]; return { ...x, subs: Object.keys(subs).length ? subs : undefined }; }));
   const exListFor = (dayKey, date) => { const subs = dayOf(D, date).subs || {}; return exFor(dayKey, phaseId).map(e => subs[e.id] ? { ...e, ...altDef(subs[e.id]), id: subs[e.id], orig: e, start: undefined } : e); };
+  const ignoreGap = date => apply(d => setDayField(d, date, "gapOk", true)); // don't ask about that day's missing log again
   const dismissMissed = date => apply(d => setDayField(d, date, "missedOk", true));
   // back to plan, but trained (locked) days keep their workout; the rest of the week gets what's left
   const resetWeek = (dates, locked = []) => apply(d => { let n = d; OVERRIDES = swapMap(n);
@@ -332,7 +333,7 @@ function App() {
   const setPin = (id, w) => apply(d => { const cur = d.settings || {}; const pins = { ...(cur.pins || {}) }; pins[id] = w == null ? { w: null, date: riyadhDateStr() } : { w, date: riyadhDateStr() }; return putSettings(d, { ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}), pins, planV: PLAN_V }); });
   const saveSettings = patch => apply(d => { const cur = d.settings || {}; return putSettings(d, { ...migrateSettings({ ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}) }), ...patch, planV: PLAN_V }); });
 
-  const A = { wasDeload, restPush, pushSt, pushMsg, pushFail, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, setPair, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, restoreSwaps, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
+  const A = { wasDeload, restPush, pushSt, pushMsg, pushFail, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, setPair, exListFor, ignoreGap, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, restoreSwaps, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
     saveSettings,
     syncState, lastSync, user, handleSignOut, tick };
 

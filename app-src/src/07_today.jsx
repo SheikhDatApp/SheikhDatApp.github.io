@@ -11,7 +11,7 @@ function TodayScreen() {
   const [wOff, setWOff] = useState(() => (date < addDays(today, -((dowOf(today) + 1) % 7)) ? 1 : 0));
   const editing = date !== today && editDate === date && date < today;
   const preview = date !== today && !editing;
-  const pick = d => { setSelDate(d === today ? null : d); setEditDate(null); };
+  const pick = d => { setSelDate(d === today ? null : d); setEditDate(null); setBack(false); };
   // shuffle: tap two days in the strip to swap them; undo steps back one swap
   const [shuf, setShuf] = useState(false); const [pickA, setPickA] = useState(null); const [hist, setHist] = useState([]);
   const endShuf = () => { setShuf(false); setPickA(null); setHist([]); };
@@ -60,6 +60,13 @@ function TodayScreen() {
   const off = { w: todayW != null && lastKg && Math.abs(todayW - lastKg) > 6, z: dl.sleep > 14, s: dl.steps > 50000, k: dl.kcal > 5000, p: dl.protein > 350, m: waistToday != null && lastCm && Math.abs(waistToday - lastCm) > 10 }; // likely typos
   const highRefeed = A.isRefeed(ld) && dl.kcal != null && dl.kcal > ph.kcalFri + 250;
   // a lift day in the last 3 days with nothing logged → offer to do it today (only on a non-lift day)
+  // yesterday has no calories or no protein → offer to fill them in (from your wake time on; the day isn't over before that)
+  const [back, setBack] = useState(false); // opened from the "Yesterday" line → Done returns to today
+  const gap = (() => {
+    if (preview || editing) return null; const d = addDays(today, -1); if (d < S.start) return null;
+    const [wh, wm] = wakeOf(S).split(":").map(Number); const nr = nowRiyadh(); if (nr.getHours() * 60 + nr.getMinutes() < wh * 60 + wm) return null;
+    const y = dayOf(D, d); return !y.gapOk && (y.kcal == null || y.protein == null) ? d : null;
+  })();
   const missed = (() => {
     if (preview || editing || isLift) return null;
     // yesterday isn't "missed" until your wake time today (late-night sessions still count for it)
@@ -119,6 +126,12 @@ function TodayScreen() {
         <button className="ghost" onClick={() => A.dismissMissed(missed.d)}>Skip</button>
       </div>}
 
+      {gap && <div className="tile gap">
+        <div><b>📝 Yesterday</b><span className="dim"> · no {[["kcal", "calories"], ["protein", "protein"]].filter(([k]) => dayOf(D, gap)[k] == null).map(x => x[1]).join(", ")}</span></div>
+        <button className="btn sm primary" onClick={() => { setSelDate(gap); setEditDate(gap); setWOff(satOf(gap) === satOf(today) ? 0 : 1); setBack(true); }}>Log it</button>
+        <button className="ghost" aria-label="Ignore" onClick={() => A.ignoreGap(gap)}>✕</button>
+      </div>}
+
       {!preview && date === today && <DeloadCheck />}
 
       {/* hero */}
@@ -137,9 +150,9 @@ function TodayScreen() {
       </div>
       {(date !== today || dayMenu) && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {date !== today && <button className="btn sm" onClick={() => { setSelDate(null); setEditDate(null); setWOff(0); }}>↩ Today</button>}
+          {date !== today && <button className="btn sm" onClick={() => { setSelDate(null); setEditDate(null); setWOff(0); setBack(false); }}>↩ Today</button>}
           {date < today && !editing && <button className="btn sm primary" onClick={() => setEditDate(date)}>✎ Log this day</button>}
-          {editing && <button className="btn sm" onClick={() => setEditDate(null)}>✓ Done</button>}
+          {editing && <button className="btn sm" onClick={() => { setEditDate(null); if (back) { setSelDate(null); setWOff(0); } setBack(false); }}>✓ Done</button>}
           {dayMenu && date >= addDays(today, -7) && !trained(date) && <button className="btn sm" onClick={() => { setWOff(satOf(date) === satOf(today) ? 0 : 1); setShuf(true); setPickA(date); setHist([]); setDayMenu(false); }}>⇄ Switch day</button>}
           {dayMenu && date >= addDays(today, -7) && !A.isRefeed(date) && <button className="btn sm" onClick={() => { A.setRefeed(date); setDayMenu(false); }}>🍕 Higher day here</button>}
         </div>

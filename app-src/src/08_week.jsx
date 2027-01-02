@@ -23,8 +23,8 @@ function coachVerdict(A) {
   if (ph.id === "cut" || ph.id === "minicut") {
     if (rate <= -1.0) return { c: "var(--lo)", t: `Losing fast: ${r} kg/wk`, b: "Faster than ~1 kg/week risks muscle. Add 150 kcal a day and make sure protein is 170 g." };
     if (rate <= -0.5) return { c: "var(--ok)", t: `On track: ${r} kg/wk`, b: "Right in the zone (−0.5 to −1.0). Waist ≤ 88 cm is the goal that matters; 77 kg follows around 24 March. Change nothing." };
-    if (rate <= -0.15) return { c: "var(--lo)", t: `Slightly slow: ${r} kg/wk`, b: "Fix order: (1) add 10–15 min to each park walk, (2) only then drop to 1,750 kcal on Sat–Thu." };
-    return { c: "var(--bad)", t: `Stalled: ${r} kg/wk`, b: "Two weeks flat. Check the waist first — if it's also flat, go to 1,750 kcal on Sat–Thu AND add 15 min to each park walk. Re-check in 14 days." };
+    if (rate <= -0.15) return { c: "var(--lo)", t: `Slightly slow: ${r} kg/wk`, b: "Log every day first, the higher day included. Still slow after two weeks → 1,750 kcal on Sat–Thu." };
+    return { c: "var(--bad)", t: `Stalled: ${r} kg/wk`, b: "Two weeks flat. Check the waist first — if it's also flat, go to 1,750 kcal on Sat–Thu. Re-check in 14 days." };
   }
   if (rate > 0.45) return { c: "var(--lo)", t: `Gaining fast: +${r} kg/wk`, b: "Faster than ~0.4 kg/week mostly adds fat. Drop 150–200 kcal." };
   if (rate >= 0.2) return { c: "var(--ok)", t: `On track: +${r} kg/wk`, b: "Lean-gain zone (+0.25 to +0.35). Keep pushing progressive overload." };

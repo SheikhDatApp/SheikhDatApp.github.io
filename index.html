@@ -2399,6 +2399,7 @@ function App() {
       start: undefined
     } : e);
   };
+  const ignoreGap = date => apply(d => setDayField(d, date, "gapOk", true));
   const dismissMissed = date => apply(d => setDayField(d, date, "missedOk", true));
   const resetWeek = (dates, locked = []) => apply(d => {
     let n = d;
@@ -2511,6 +2512,7 @@ function App() {
     setSub,
     setPair,
     exListFor,
+    ignoreGap,
     dismissMissed,
     resetWeek,
     setNote,
@@ -2853,6 +2855,7 @@ button.chip,a.chip{cursor:pointer}
 .setgrid.hot{outline:1.5px solid var(--c);outline-offset:4px;border-radius:12px}.setgrid.hot>span:first-child{color:var(--c)}
 .ptag{font-size:10px;font-weight:700;letter-spacing:1px;color:var(--c);margin-bottom:3px}.rnd{display:flex;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--mu);margin:0 2px 8px}
 .pair .setgrid+.setgrid{margin-top:12px}.ptabs{display:flex;align-items:center;gap:6px;margin:14px 0 10px}.ptabs button{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:var(--mu)}.ptabs button.on{border-color:var(--c);color:var(--c)}.ptabs a{margin-left:auto;font-size:12px;color:var(--mu);cursor:pointer;padding:6px 2px}
+.gap{border-color:color-mix(in srgb,var(--lo) 40%,transparent);display:flex;align-items:center;gap:8px;font-size:13px}.gap>div{flex:1;min-width:0}
 .water{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px}.water .wt{flex:1;min-width:0}.water .tt{justify-content:flex-start}
 .water .wv{display:flex;align-items:baseline;gap:4px}.water .wv .num-input.bare{width:52px;flex:none}.water small{font-size:12px;color:var(--dim)}
 .water .wbox{position:relative;width:96px}.water .wbox .num-input{width:100%;box-sizing:border-box;padding-right:30px}.water .wbox span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--dim);pointer-events:none}
@@ -3416,6 +3419,7 @@ function TodayScreen() {
   const pick = d => {
     setSelDate(d === today ? null : d);
     setEditDate(null);
+    setBack(false);
   };
   const [shuf, setShuf] = useState(false);
   const [pickA, setPickA] = useState(null);
@@ -3527,6 +3531,17 @@ function TodayScreen() {
     m: waistToday != null && lastCm && Math.abs(waistToday - lastCm) > 10
   };
   const highRefeed = A.isRefeed(ld) && dl.kcal != null && dl.kcal > ph.kcalFri + 250;
+  const [back, setBack] = useState(false);
+  const gap = (() => {
+    if (preview || editing) return null;
+    const d = addDays(today, -1);
+    if (d < S.start) return null;
+    const [wh, wm] = wakeOf(S).split(":").map(Number);
+    const nr = nowRiyadh();
+    if (nr.getHours() * 60 + nr.getMinutes() < wh * 60 + wm) return null;
+    const y = dayOf(D, d);
+    return !y.gapOk && (y.kcal == null || y.protein == null) ? d : null;
+  })();
   const missed = (() => {
     if (preview || editing || isLift) return null;
     const [wh, wm] = wakeOf(S).split(":").map(Number);
@@ -3693,7 +3708,23 @@ function TodayScreen() {
   }, "Do today"), React.createElement("button", {
     className: "ghost",
     onClick: () => A.dismissMissed(missed.d)
-  }, "Skip")), !preview && date === today && React.createElement(DeloadCheck, null), React.createElement("div", {
+  }, "Skip")), gap && React.createElement("div", {
+    className: "tile gap"
+  }, React.createElement("div", null, React.createElement("b", null, "📝 Yesterday"), React.createElement("span", {
+    className: "dim"
+  }, " · no ", [["kcal", "calories"], ["protein", "protein"]].filter(([k]) => dayOf(D, gap)[k] == null).map(x => x[1]).join(", "))), React.createElement("button", {
+    className: "btn sm primary",
+    onClick: () => {
+      setSelDate(gap);
+      setEditDate(gap);
+      setWOff(satOf(gap) === satOf(today) ? 0 : 1);
+      setBack(true);
+    }
+  }, "Log it"), React.createElement("button", {
+    className: "ghost",
+    "aria-label": "Ignore",
+    onClick: () => A.ignoreGap(gap)
+  }, "✕")), !preview && date === today && React.createElement(DeloadCheck, null), React.createElement("div", {
     className: "hero",
     style: {
       "--c": day.color,
@@ -3778,13 +3809,21 @@ function TodayScreen() {
       setSelDate(null);
       setEditDate(null);
       setWOff(0);
+      setBack(false);
     }
   }, "↩ Today"), date < today && !editing && React.createElement("button", {
     className: "btn sm primary",
     onClick: () => setEditDate(date)
   }, "✎ Log this day"), editing && React.createElement("button", {
     className: "btn sm",
-    onClick: () => setEditDate(null)
+    onClick: () => {
+      setEditDate(null);
+      if (back) {
+        setSelDate(null);
+        setWOff(0);
+      }
+      setBack(false);
+    }
   }, "✓ Done"), dayMenu && date >= addDays(today, -7) && !trained(date) && React.createElement("button", {
     className: "btn sm",
     onClick: () => {
@@ -5178,12 +5217,12 @@ function coachVerdict(A) {
     if (rate <= -0.15) return {
       c: "var(--lo)",
       t: `Slightly slow: ${r} kg/wk`,
-      b: "Fix order: (1) add 10–15 min to each park walk, (2) only then drop to 1,750 kcal on Sat–Thu."
+      b: "Log every day first, the higher day included. Still slow after two weeks → 1,750 kcal on Sat–Thu."
     };
     return {
       c: "var(--bad)",
       t: `Stalled: ${r} kg/wk`,
-      b: "Two weeks flat. Check the waist first — if it's also flat, go to 1,750 kcal on Sat–Thu AND add 15 min to each park walk. Re-check in 14 days."
+      b: "Two weeks flat. Check the waist first — if it's also flat, go to 1,750 kcal on Sat–Thu. Re-check in 14 days."
     };
   }
   if (rate > 0.45) return {
@@ -6386,7 +6425,7 @@ function PlanScreen() {
     }
   }, at(8), " → ", at(0))), (() => {
     const P = o => o / 16 * 100;
-    const lanes = ram ? [["🍽", "Eating", "#fbbf24", [[0, 16, "iftar → suhoor", "#fbbf24"]], null, "suhoor"], ["🏋️", "Gym", "#a78bfa", [[0, 15, "1–2 h after iftar", "#a78bfa"], [15, 16, "", "#a78bfa22"]], 15], ["☕", "Caffeine", "#fb7185", [[0, 8, "OK", "#fb7185"], [8, 16, "stop", "#fb718522", "var(--rf)"]], 8]] : [["🍽", "Eating", "#fbbf24", [[0, 13, "meals", "#fbbf24"], [13, 16, "light", "#fbbf2433", "var(--lo)"]], 13], ["🏋️", "Gym", "#a78bfa", [[0, 15, "any time", "#a78bfa"], [15, 16, "", "#a78bfa22"]], 15], ["☕", "Caffeine", "#fb7185", [[0, 8, "OK", "#fb7185"], [8, 16, "stop", "#fb718522", "var(--rf)"]], 8]];
+    const lanes = ram ? [["🍽", "Eating", "#fbbf24", [[0, 16, "iftar → suhoor", "#fbbf24"]], null, "suhoor"], ["🏋️", "Gym", "#a78bfa", [[0, 14, "1–2 h after iftar", "#a78bfa"], [14, 16, "", "#a78bfa22"]], 14], ["☕", "Caffeine", "#fb7185", [[0, 8, "OK", "#fb7185"], [8, 16, "stop", "#fb718522", "var(--rf)"]], 8]] : [["🍽", "Eating", "#fbbf24", [[0, 13, "meals", "#fbbf24"], [13, 16, "light", "#fbbf2433", "var(--lo)"]], 13], ["🏋️", "Gym", "#a78bfa", [[0, 14, "any time", "#a78bfa"], [14, 16, "", "#a78bfa22"]], 14], ["☕", "Caffeine", "#fb7185", [[0, 8, "OK", "#fb7185"], [8, 16, "stop", "#fb718522", "var(--rf)"]], 8]];
     return React.createElement(React.Fragment, null, React.createElement("div", {
       className: "lanes"
     }, lanes.map(([ic, n, c, segs, end, alt]) => React.createElement(React.Fragment, {
@@ -6417,7 +6456,7 @@ function PlanScreen() {
     }, at(8 + o)))));
   })(), React.createElement("div", {
     className: "lrules"
-  }, React.createElement("div", null, "🍚 ", React.createElement("span", null, React.createElement("b", null, "Eat a meal"), " 1–3 h before the gym · ", React.createElement("b", null, "protein"), " within 2 h after")), React.createElement("div", null, "🍽 ", React.createElement("span", null, React.createElement("b", null, "Last big meal"), " 3 h before sleep · after that a shake or yogurt only")), React.createElement("div", null, "☕ ", React.createElement("span", null, React.createElement("b", null, "Caffeine"), " stops 8 h before sleep")), React.createElement("div", null, "🏋️ ", React.createElement("span", null, React.createElement("b", null, "Finish training"), " 1 h+ before sleep"))), React.createElement("div", {
+  }, React.createElement("div", null, "🍚 ", React.createElement("span", null, React.createElement("b", null, "Eat a meal"), " 1–3 h before the gym · ", React.createElement("b", null, "protein"), " within 2 h after")), React.createElement("div", null, "🍽 ", React.createElement("span", null, React.createElement("b", null, "Last big meal"), " 3 h before sleep · after that a shake or yogurt only")), React.createElement("div", null, "☕ ", React.createElement("span", null, React.createElement("b", null, "Caffeine"), " stops 8 h before sleep")), React.createElement("div", null, "🏋️ ", React.createElement("span", null, React.createElement("b", null, "Finish training"), " 2 h+ before sleep"))), React.createElement("div", {
     className: "mealtiles",
     style: {
       gridTemplateColumns: `repeat(${mealRows.length},1fr)`

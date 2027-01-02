@@ -141,10 +141,10 @@ function PlanScreen() {
           {(() => { const P = o => (o / 16) * 100; // 16 waking hours
             const lanes = ram
               ? [["🍽", "Eating", "#fbbf24", [[0, 16, "iftar → suhoor", "#fbbf24"]], null, "suhoor"],
-                 ["🏋️", "Gym", "#a78bfa", [[0, 15, "1–2 h after iftar", "#a78bfa"], [15, 16, "", "#a78bfa22"]], 15],
+                 ["🏋️", "Gym", "#a78bfa", [[0, 14, "1–2 h after iftar", "#a78bfa"], [14, 16, "", "#a78bfa22"]], 14],
                  ["☕", "Caffeine", "#fb7185", [[0, 8, "OK", "#fb7185"], [8, 16, "stop", "#fb718522", "var(--rf)"]], 8]]
               : [["🍽", "Eating", "#fbbf24", [[0, 13, "meals", "#fbbf24"], [13, 16, "light", "#fbbf2433", "var(--lo)"]], 13],
-                 ["🏋️", "Gym", "#a78bfa", [[0, 15, "any time", "#a78bfa"], [15, 16, "", "#a78bfa22"]], 15],
+                 ["🏋️", "Gym", "#a78bfa", [[0, 14, "any time", "#a78bfa"], [14, 16, "", "#a78bfa22"]], 14],
                  ["☕", "Caffeine", "#fb7185", [[0, 8, "OK", "#fb7185"], [8, 16, "stop", "#fb718522", "var(--rf)"]], 8]];
             return <>
               <div className="lanes">{lanes.map(([ic, n, c, segs, end, alt]) => <React.Fragment key={n}>
@@ -158,7 +158,7 @@ function PlanScreen() {
             <div>🍚 <span><b>Eat a meal</b> 1–3 h before the gym · <b>protein</b> within 2 h after</span></div>
             <div>🍽 <span><b>Last big meal</b> 3 h before sleep · after that a shake or yogurt only</span></div>
             <div>☕ <span><b>Caffeine</b> stops 8 h before sleep</span></div>
-            <div>🏋️ <span><b>Finish training</b> 1 h+ before sleep</span></div>
+            <div>🏋️ <span><b>Finish training</b> 2 h+ before sleep</span></div>
           </div>
           <div className="mealtiles" style={{ gridTemplateColumns: `repeat(${mealRows.length},1fr)` }}>
             {mealRows.map((m, i) => <div key={m.n} className={mealSel === i ? "on" : ""} onClick={() => setMealSel(mealSel === i ? null : i)}><span>{m.n.split(" ")[0]}</span><b>{m.kcal}</b>P {m.P}</div>)}

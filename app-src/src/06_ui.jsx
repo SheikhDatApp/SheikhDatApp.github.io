@@ -63,6 +63,7 @@ button.chip,a.chip{cursor:pointer}
 .setgrid.hot{outline:1.5px solid var(--c);outline-offset:4px;border-radius:12px}.setgrid.hot>span:first-child{color:var(--c)}
 .ptag{font-size:10px;font-weight:700;letter-spacing:1px;color:var(--c);margin-bottom:3px}.rnd{display:flex;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--mu);margin:0 2px 8px}
 .pair .setgrid+.setgrid{margin-top:12px}.ptabs{display:flex;align-items:center;gap:6px;margin:14px 0 10px}.ptabs button{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:var(--mu)}.ptabs button.on{border-color:var(--c);color:var(--c)}.ptabs a{margin-left:auto;font-size:12px;color:var(--mu);cursor:pointer;padding:6px 2px}
+.gap{border-color:color-mix(in srgb,var(--lo) 40%,transparent);display:flex;align-items:center;gap:8px;font-size:13px}.gap>div{flex:1;min-width:0}
 .water{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px}.water .wt{flex:1;min-width:0}.water .tt{justify-content:flex-start}
 .water .wv{display:flex;align-items:baseline;gap:4px}.water .wv .num-input.bare{width:52px;flex:none}.water small{font-size:12px;color:var(--dim)}
 .water .wbox{position:relative;width:96px}.water .wbox .num-input{width:100%;box-sizing:border-box;padding-right:30px}.water .wbox span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--dim);pointer-events:none}
