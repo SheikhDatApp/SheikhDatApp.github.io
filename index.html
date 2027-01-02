@@ -58,7 +58,7 @@ const fmtD = s => {
 };
 const fmtDL = s => DAY_SHORT[dowOf(s)] + " " + fmtD(s);
 const APP_VERSION = {
-  n: 31,
+  n: 32,
   date: "2 Jan 2027"
 };
 const PLAN_V = 3;
@@ -1783,8 +1783,15 @@ function App() {
         sync();
       }
     };
+    const onNet = () => {
+      if (user && dirty.current) sync();
+    };
     document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
+    window.addEventListener("online", onNet);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("online", onNet);
+    };
   }, [user]);
   const apply = fn => {
     commit(fn(Dref.current));
@@ -3811,7 +3818,7 @@ function LiftList({
     const sure = trusted(ex, entries);
     const ref = fullSession(sure, today, A.wasDeload);
     const stuck = ref ? noGain(ref, fullSession(sure, ref.date, A.wasDeload)) : false;
-    let prog = bw ? null : nextTarget(ex, sure, ref, rmin, rmax, mult, today);
+    let prog = bw ? null : nextTarget(ex, sure, ref, rmin, rmax, mult, today, A.wasDeload);
     const pin = bw ? null : A.pinFor(ex.id);
     const pinActive = pin && pin.w != null && (!last || pin.date >= last.date);
     if (pinActive) prog = {
@@ -3837,13 +3844,16 @@ function LiftList({
     const isTime = /sec/.test(ex.r);
     const small = Object.keys(MUSCLE_MAP[(ex.orig || ex).id] || {}).length < 2;
     const plate = bw && ex.load ? nextPlate(ref, rmax, ex.load) : 0;
-    const goals = repGoals(ref && ref.date >= addDays(today, -56) ? ref : null, bw ? ex.load ? plate || null : undefined : target, nS, rmin, rmax, stuck, isDeload || mult < 1 || isTime);
+    const hold = isDeload || mult < 1 || isTime,
+      base = ref && ref.date >= addDays(today, -56) ? ref : null;
+    const ws = bw || target == null ? null : setWeights(pinActive ? null : base, target, nS, rmax, hold);
+    const goals = repGoals(base, bw ? ex.load ? plate || null : undefined : ws || target, nS, rmin, rmax, stuck, hold);
     const todaySets = A.setsOn(showDate, ex.id);
     const done = Array.from({
       length: nS
     }).filter((_, si) => (todaySets[si] || {}).done).length;
     const mark = prog ? prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "pin" ? " 📌" : "" : "";
-    const tline = bw ? isTime ? ex.r : plate ? `${plate} kg plate × ${repText(goals)}` : `${repText(goals)} reps` : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${repText(goals)}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
+    const tline = bw ? isTime ? ex.r : plate ? `${plate} kg plate × ${repText(goals)}` : `${repText(goals)} reps` : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${setsText(ws, goals)}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
     const pn = panel[ex.id];
     const prev = bw ? null : bestBefore(entries, showDate);
     const odd = Array.from({
@@ -3865,6 +3875,7 @@ function LiftList({
       small,
       plate,
       goals,
+      ws,
       todaySets,
       done,
       tline,
@@ -3940,13 +3951,14 @@ function LiftList({
       ex,
       nS,
       bw,
-      target,
       plate,
       goals,
+      ws,
       todaySets,
       odd,
       isPR
     } = q;
+    const sw = ws ? ws[si] : null;
     const on = !!(todaySets[si] || {}).done;
     const st = todaySets[si] || {
       w: null,
@@ -3979,7 +3991,7 @@ function LiftList({
       }
     }, "BW") : React.createElement(Num, {
       value: st.w,
-      placeholder: target != null ? fmtKg(target) : "kg",
+      placeholder: sw != null ? fmtKg(sw) : "kg",
       onChange: v => A.setSet(ex.id, nS, si, {
         w: v
       })
@@ -4007,7 +4019,7 @@ function LiftList({
           done: !on
         };
         if (!on) {
-          if (!bw && st.w == null && target != null) patch.w = target;
+          if (!bw && st.w == null && sw != null) patch.w = sw;
           if (plate && st.w == null) patch.w = plate;
           if (st.r == null) patch.r = goals[si];
         }
@@ -4528,7 +4540,12 @@ const topAll = (en, rmax) => {
     top = Math.max(...ss.map(s => s.w || 0));
   return ss.length > 1 && ss.every(s => (s.w || 0) === top && (s.r || 0) >= rmax) ? top : null;
 };
-function nextTarget(ex, hist, last, rmin, rmax, mult, today) {
+const weakAt = (en, rmin) => {
+  const ss = en ? en.sets.filter(setFilled) : [],
+    top = Math.max(0, ...ss.map(s => s.w || 0));
+  return ss.filter(s => s.w === top && (s.r || 0) < rmin).length > 1 ? top : 0;
+};
+function nextTarget(ex, hist, last, rmin, rmax, mult, today, skip) {
   const recent = last && last.date >= addDays(today, -56) ? last : null;
   if (!recent) {
     const b = workingBest(hist, rmin);
@@ -4557,9 +4574,12 @@ function nextTarget(ex, hist, last, rmin, rmax, mult, today) {
       w = top + step * (over ? 2 : 1);
       dir = "up";
     }
-  } else if (atTop.filter(s => (s.r || 0) < rmin).length > 1) {
-    w = Math.max(step, top - step);
-    dir = "down";
+  } else if (weakAt(recent, rmin)) {
+    const before = fullSession(hist, recent.date, skip || (() => false));
+    if (before && before.date >= addDays(recent.date, -56) && weakAt(before, rmin) >= top) {
+      w = Math.max(step, top - step);
+      dir = "down";
+    }
   }
   return {
     w: mult < 1 ? roundTo(w * mult, step) : w,
@@ -4589,14 +4609,16 @@ const noGain = (en, before) => {
     sum = x => x.reduce((t, s) => t + (s.r || 0), 0);
   return a.length === b.length && a.every((s, i) => (s.w || 0) === (b[i].w || 0)) && sum(a) <= sum(b);
 };
-function repGoals(last, w, n, rmin, rmax, stuck, hold) {
+function repGoals(last, ws, n, rmin, rmax, stuck, hold) {
   let add = hold ? 0 : stuck ? 1 : 2;
   return Array.from({
     length: n
   }, (_, i) => {
+    const w = Array.isArray(ws) ? ws[i] : ws;
     let s = !hold && last ? last.sets[i] : null;
     if (setFilled(s) && w > 0 && s.w > w) s = last.sets.find(x => x && x.w === w);
-    if (!setFilled(s) || w !== undefined && (s.w || null) !== w || (s.r || 0) < rmin) return rmin;
+    if (!setFilled(s) || !s.r || w !== undefined && (s.w || null) !== w) return rmin;
+    if (s.r < rmin) return Math.min(rmin, s.r + 2);
     if (s.r >= rmax) return rmax;
     return add > 0 ? (add--, s.r + 1) : s.r;
   });
@@ -4606,6 +4628,32 @@ const nextPlate = (last, rmax, step) => {
   const ss = last.sets.filter(setFilled),
     w = Math.max(0, ...ss.map(s => s.w || 0));
   return ss.length > 1 && ss.every(s => (s.w || 0) === w && (s.r || 0) >= rmax) ? w + step : w;
+};
+function setWeights(last, w, n, rmax, hold) {
+  const ss = !hold && last ? last.sets : [],
+    first = ss.findIndex(s => setFilled(s) && s.w === w),
+    moved = {},
+    out = [];
+  for (let i = 0; i < n; i++) {
+    const s = ss[i];
+    if (first < 0 || i <= first) out.push(w);else if (!setFilled(s) || !(s.w > 0)) out.push(out[i - 1]);else if (s.w >= w) out.push(w);else if ((s.r || 0) >= rmax && !moved[s.w]) {
+      moved[s.w] = 1;
+      out.push(Math.min(w, ...ss.filter(x => setFilled(x) && x.w > s.w).map(x => x.w)));
+    } else out.push(s.w);
+  }
+  return out;
+}
+const setsText = (ws, g) => {
+  if (!ws || ws.every(w => w === ws[0])) return repText(g);
+  const runs = [];
+  ws.forEach((w, i) => {
+    const r = runs[runs.length - 1];
+    if (r && r.w === w) r.g.push(g[i]);else runs.push({
+      w,
+      g: [g[i]]
+    });
+  });
+  return runs.map((r, i) => (i ? `${fmtKg(r.w)} kg × ` : "") + r.g.join(" · ")).join(", then ");
 };
 const repText = g => g.every(r => r === g[0]) ? String(g[0]) : g.join(" · ");
 const litres = ml => Math.round((ml || 0) / 10) / 100;
@@ -5963,7 +6011,7 @@ function PlanScreen() {
   const carbD = mealRows.every(m => m.C != null) && meals[0][3] != null ? mealRows.reduce((t, m) => t + m.C, 0) : carb;
   const pctP = Math.round(prot * 4.1 / k * 100),
     pctC = Math.round(carbD * 4.1 / k * 100);
-  const rules = [["↑", "Progress", "double progression", "Same weight, add reps. Top of the range on every set → up a step, back to the low reps. 2+ sets below → down. Last set 3+ reps over the top → bigger jump."], ["🎯", "Effort", "beat the goal", "Hit the goal reps on every set, even if it gets hard. On the last set, do as many clean reps as you can. On big lifts, stop when form breaks. Log the real number: extra reps raise your next goal."], ["⏱", "Rest", "2–3 min / 90 s", "Heavy lifts 3 min, other compounds 2 min, isolation 90 s, abs 60 s. After an exercise's last set, the timer counts down for the next one."], ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."], ["½", "Deload", "week " + (ph.deload.length ? ph.deload.join(" + ") : "—"), "Half the sets, same weights. Take one early if lifts ↓ AND under 6 h sleep most nights."], ["🍕", "Higher day", cheat ? DAY_SHORT[S.refeedDow] + " · " + ph.kcalFri.toLocaleString() + " kcal" : "none this phase", "Eat what you like inside the target, mostly extra carbs. Weigh it and log it like any other day. Next day straight back to plan."]];
+  const rules = [["↑", "Progress", "double progression", "Same weight, add reps. Top of the range on every set → up a step, back to the low reps. 2+ sets below, two sessions in a row → down. Lowered a set? It builds from its own weight. Last set 3+ reps over the top → bigger jump."], ["🎯", "Effort", "beat the goal", "Hit the goal reps on every set, even if it gets hard. On the last set, do as many clean reps as you can. On big lifts, stop when form breaks. Log the real number: extra reps raise your next goal."], ["⏱", "Rest", "2–3 min / 90 s", "Heavy lifts 3 min, other compounds 2 min, isolation 90 s, abs 60 s. After an exercise's last set, the timer counts down for the next one."], ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."], ["½", "Deload", "week " + (ph.deload.length ? ph.deload.join(" + ") : "—"), "Half the sets, same weights. Take one early if lifts ↓ AND under 6 h sleep most nights."], ["🍕", "Higher day", cheat ? DAY_SHORT[S.refeedDow] + " · " + ph.kcalFri.toLocaleString() + " kcal" : "none this phase", "Eat what you like inside the target, mostly extra carbs. Weigh it and log it like any other day. Next day straight back to plan."]];
   const days2 = n => Math.max(0, diffDays(today, n));
   return React.createElement(React.Fragment, null, React.createElement("div", {
     className: "seg"

@@ -220,7 +220,7 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
     const sure = trusted(ex, entries);
     const ref = fullSession(sure, today, A.wasDeload); // the session today's goal builds on
     const stuck = ref ? noGain(ref, fullSession(sure, ref.date, A.wasDeload)) : false; // no extra reps last time → ask for 1, not 2
-    let prog = bw ? null : nextTarget(ex, sure, ref, rmin, rmax, mult, today);
+    let prog = bw ? null : nextTarget(ex, sure, ref, rmin, rmax, mult, today, A.wasDeload);
     const pin = bw ? null : A.pinFor(ex.id);
     const pinActive = pin && pin.w != null && (!last || pin.date >= last.date);
     if (pinActive) prog = { w: mult < 1 ? roundTo(pin.w * mult, loadStep(ex, pin.w)) : pin.w, dir: "pin" };
@@ -235,11 +235,13 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
     const isTime = /sec/.test(ex.r);
     const small = Object.keys(MUSCLE_MAP[(ex.orig || ex).id] || {}).length < 2; // one-muscle exercise
     const plate = bw && ex.load ? nextPlate(ref, rmax, ex.load) : 0; // bodyweight move that can take a plate
-    const goals = repGoals(ref && ref.date >= addDays(today, -56) ? ref : null, bw ? (ex.load ? plate || null : undefined) : target, nS, rmin, rmax, stuck, isDeload || mult < 1 || isTime);
+    const hold = isDeload || mult < 1 || isTime, base = ref && ref.date >= addDays(today, -56) ? ref : null;
+    const ws = bw || target == null ? null : setWeights(pinActive ? null : base, target, nS, rmax, hold); // weight for each set
+    const goals = repGoals(base, bw ? (ex.load ? plate || null : undefined) : ws || target, nS, rmin, rmax, stuck, hold);
     const todaySets = A.setsOn(showDate, ex.id);
     const done = Array.from({ length: nS }).filter((_, si) => (todaySets[si] || {}).done).length;
     const mark = prog ? (prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "pin" ? " 📌" : "") : "";
-    const tline = bw ? (isTime ? ex.r : plate ? `${plate} kg plate × ${repText(goals)}` : `${repText(goals)} reps`) : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${repText(goals)}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
+    const tline = bw ? (isTime ? ex.r : plate ? `${plate} kg plate × ${repText(goals)}` : `${repText(goals)} reps`) : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${setsText(ws, goals)}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
     const pn = panel[ex.id];
     const prev = bw ? null : bestBefore(entries, showDate);
     const odd = Array.from({ length: nS }, (_, i) => oddSet(ex, todaySets[i], entries, showDate)); const oddI = odd.findIndex(Boolean);
@@ -248,7 +250,7 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
     // warm-ups: on the first exercise for each muscle group (count set per exercise in the plan)
     const warmPlan = !readOnly && ex.wu && target != null ? warmupsFor(ex, target, ex.wu) : null;
     const warmSets = (dayOf(D, showDate).warm || {})[ex.id] || [];
-    return { ex, nS, entries, bw, last, target, isTime, small, plate, goals, todaySets, done, tline, pn, prev, odd, oddI, isPR, prSet, warmPlan, warmSets, pin, pinActive, altHint };
+    return { ex, nS, entries, bw, last, target, isTime, small, plate, goals, ws, todaySets, done, tline, pn, prev, odd, oddI, isPR, prSet, warmPlan, warmSets, pin, pinActive, altHint };
   };
   const warmRows = ({ ex, nS, warmPlan, warmSets }) => (<>
         {warmPlan && warmPlan.map((wp, wi) => { const ws = warmSets[wi] || {}; const won = !!ws.done;
@@ -263,17 +265,17 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
               }}>✓</button>
             </div>); })}
   </>);
-  const setRow = (q, si, onDone, tag, hot) => { const { ex, nS, bw, target, plate, goals, todaySets, odd, isPR } = q;
+  const setRow = (q, si, onDone, tag, hot) => { const { ex, nS, bw, plate, goals, ws, todaySets, odd, isPR } = q; const sw = ws ? ws[si] : null;
     const on = !!(todaySets[si] || {}).done;
     const st = todaySets[si] || { w: null, r: null };
     return (
       <div className={"setgrid" + (hot ? " hot" : "")} key={si} style={{ marginBottom: 8, gridTemplateColumns: (tag ? "62px" : "24px") + " 1fr 1fr 42px" }}>
         <span className="dim" style={{ fontSize: 12, fontWeight: 700 }}>{isPR(st) ? "🏆 " : ""}{tag || (isPR(st) ? "" : si + 1)}</span>
-        {bw && ex.load ? <Num value={st.w} placeholder={plate ? String(plate) : "BW"} onChange={v => A.setSet(ex.id, nS, si, { w: v })} /> : bw ? <span className="dim" style={{ textAlign: "center", fontSize: 12 }}>BW</span> : <Num value={st.w} placeholder={target != null ? fmtKg(target) : "kg"} onChange={v => A.setSet(ex.id, nS, si, { w: v })} />}
+        {bw && ex.load ? <Num value={st.w} placeholder={plate ? String(plate) : "BW"} onChange={v => A.setSet(ex.id, nS, si, { w: v })} /> : bw ? <span className="dim" style={{ textAlign: "center", fontSize: 12 }}>BW</span> : <Num value={st.w} placeholder={sw != null ? fmtKg(sw) : "kg"} onChange={v => A.setSet(ex.id, nS, si, { w: v })} />}
         <Num value={st.r} placeholder={String(goals[si])} dec={false} onChange={v => A.setSet(ex.id, nS, si, { r: v })} />
         <button className={"chk" + (on ? " on" : "")} style={odd[si] && on ? { background: "var(--bad)", borderColor: "var(--bad)", color: "#fff" } : on ? { background: "var(--ok)", borderColor: "var(--ok)" } : odd[si] ? { borderColor: "var(--bad)" } : null} onClick={() => {
           const patch = { done: !on };
-          if (!on) { if (!bw && st.w == null && target != null) patch.w = target; if (plate && st.w == null) patch.w = plate; if (st.r == null) patch.r = goals[si]; }
+          if (!on) { if (!bw && st.w == null && sw != null) patch.w = sw; if (plate && st.w == null) patch.w = plate; if (st.r == null) patch.r = goals[si]; }
           A.setSet(ex.id, nS, si, patch);
           if (!on) onDone(si, todaySets);
         }}>{odd[si] && on ? "!" : "✓"}</button>
@@ -449,13 +451,14 @@ function SleepInput({ value, onChange }) {
 
 // Double progression from your last full session (deload weeks are skipped), not your all-time best:
 // every set at the same weight hit the top of the range → go up one step;
-// more than one set below the bottom of the range → come down one step; otherwise same weight, more reps.
+// more than one set below the bottom of the range, two sessions in a row → come down one step; otherwise same weight, more reps.
 // No session in the last 8 weeks → 90% of your best working set.
 const loadStep = (ex, w) => (ex.db ? (w >= 40 ? 4 : 2) : w < 15 ? 1.25 : w >= 70 ? 5 : 2.5); // dumbbells logged as both added: +2 = +1 kg each
 const fullSession = (hist, before, skip) => lastSession((hist || []).filter(e => !skip(e.date)), before) || lastSession(hist, before);
 const topAll = (en, rmax) => { const ss = en.sets.filter(setFilled), top = Math.max(...ss.map(s => s.w || 0)); return ss.length > 1 && ss.every(s => (s.w || 0) === top && (s.r || 0) >= rmax) ? top : null; };
 // Going up when the step is big compared with the range takes two sessions at the top; a last set 3+ reps over the top → 2 steps.
-function nextTarget(ex, hist, last, rmin, rmax, mult, today) {
+const weakAt = (en, rmin) => { const ss = en ? en.sets.filter(setFilled) : [], top = Math.max(0, ...ss.map(s => s.w || 0)); return ss.filter(s => s.w === top && (s.r || 0) < rmin).length > 1 ? top : 0; };
+function nextTarget(ex, hist, last, rmin, rmax, mult, today, skip) {
   const recent = last && last.date >= addDays(today, -56) ? last : null;
   if (!recent) { const b = workingBest(hist, rmin); return b ? { w: roundTo(b.w * 0.9 * mult, loadStep(ex, b.w)), dir: "" } : null; }
   const sets = recent.sets.filter(setFilled);
@@ -471,7 +474,10 @@ function nextTarget(ex, hist, last, rmin, rmax, mult, today) {
     const over = (sets[sets.length - 1].r || 0) >= rmax + 3;
     if (over || easyStep || (before && topAll(before, rmax) === top)) { w = top + step * (over ? 2 : 1); dir = "up"; }
   }
-  else if (atTop.filter(s => (s.r || 0) < rmin).length > 1) { w = Math.max(step, top - step); dir = "down"; }
+  else if (weakAt(recent, rmin)) { // one weak session can be a bad day → come down only if the one before was weak too
+    const before = fullSession(hist, recent.date, skip || (() => false));
+    if (before && before.date >= addDays(recent.date, -56) && weakAt(before, rmin) >= top) { w = Math.max(step, top - step); dir = "down"; }
+  }
   return { w: mult < 1 ? roundTo(w * mult, step) : w, dir };
 }
 // ---------- typo guard ----------
@@ -492,18 +498,38 @@ const trusted = (ex, hist) => (hist || []).filter(e => !e.sets.some(s => oddSet(
 const noGain = (en, before) => { // same weights and number of sets as the session before, but no more total reps
   if (!en || !before) return false; const a = en.sets.filter(setFilled), b = before.sets.filter(setFilled), sum = x => x.reduce((t, s) => t + (s.r || 0), 0);
   return a.length === b.length && a.every((s, i) => (s.w || 0) === (b[i].w || 0)) && sum(a) <= sum(b); };
-function repGoals(last, w, n, rmin, rmax, stuck, hold) {
+function repGoals(last, ws, n, rmin, rmax, stuck, hold) {
   let add = hold ? 0 : stuck ? 1 : 2;
   return Array.from({ length: n }, (_, i) => {
+    const w = Array.isArray(ws) ? ws[i] : ws;
     let s = !hold && last ? last.sets[i] : null;
     if (setFilled(s) && w > 0 && s.w > w) s = last.sets.find(x => x && x.w === w); // a failed heavier set → use the first set at this weight
-    if (!setFilled(s) || (w !== undefined && (s.w || null) !== w) || (s.r || 0) < rmin) return rmin;
+    if (!setFilled(s) || !s.r || (w !== undefined && (s.w || null) !== w)) return rmin;
+    if (s.r < rmin) return Math.min(rmin, s.r + 2); // below the range → climb back in steps of 2, not in one jump
     if (s.r >= rmax) return rmax;
     return add > 0 ? (add--, s.r + 1) : s.r;
   });
 }
 // bodyweight + plate: every set at the top of the range → add a plate step, otherwise keep the last one
 const nextPlate = (last, rmax, step) => { if (!last) return 0; const ss = last.sets.filter(setFilled), w = Math.max(0, ...ss.map(s => s.w || 0)); return ss.length > 1 && ss.every(s => (s.w || 0) === w && (s.r || 0) >= rmax) ? w + step : w; };
+// weight for each set: the target, except sets you lowered last time after reaching it. Those keep their own weight;
+// once one is at the top of the range, the first set at that weight moves up to the next weight you used
+function setWeights(last, w, n, rmax, hold) {
+  const ss = !hold && last ? last.sets : [], first = ss.findIndex(s => setFilled(s) && s.w === w), moved = {}, out = [];
+  for (let i = 0; i < n; i++) {
+    const s = ss[i];
+    if (first < 0 || i <= first) out.push(w);
+    else if (!setFilled(s) || !(s.w > 0)) out.push(out[i - 1]);
+    else if (s.w >= w) out.push(w);
+    else if ((s.r || 0) >= rmax && !moved[s.w]) { moved[s.w] = 1; out.push(Math.min(w, ...ss.filter(x => setFilled(x) && x.w > s.w).map(x => x.w))); }
+    else out.push(s.w);
+  }
+  return out;
+}
+// "12 · 10, then 12.5 kg × 10" (the first weight is already on the line)
+const setsText = (ws, g) => { if (!ws || ws.every(w => w === ws[0])) return repText(g);
+  const runs = []; ws.forEach((w, i) => { const r = runs[runs.length - 1]; if (r && r.w === w) r.g.push(g[i]); else runs.push({ w, g: [g[i]] }); });
+  return runs.map((r, i) => (i ? `${fmtKg(r.w)} kg × ` : "") + r.g.join(" · ")).join(", then "); };
 const repText = g => (g.every(r => r === g[0]) ? String(g[0]) : g.join(" · "));
 
 // 💧 water: type the ml and tap + (the box remembers your last amount); tap the total to correct it. Saved in ml.

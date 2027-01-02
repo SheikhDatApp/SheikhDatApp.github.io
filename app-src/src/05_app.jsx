@@ -138,7 +138,9 @@ function App() {
   useEffect(() => {
     // visible → catch up; hidden → push pending edits now instead of waiting
     const onVis = () => { if (!user) return; if (document.visibilityState === "visible") sync(); else if (dirty.current) { clearTimeout(timer.current); sync(); } };
-    document.addEventListener("visibilitychange", onVis); return () => document.removeEventListener("visibilitychange", onVis);
+    const onNet = () => { if (user && dirty.current) sync(); }; // signal is back → send what was logged offline
+    document.addEventListener("visibilitychange", onVis); window.addEventListener("online", onNet);
+    return () => { document.removeEventListener("visibilitychange", onVis); window.removeEventListener("online", onNet); };
   }, [user]);
 
   // ---- store update: every edit saves locally, then syncs after a short pause ----

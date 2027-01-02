@@ -83,7 +83,7 @@ function PlanScreen() {
   const mealRows = meals.map(([n, p, c, mp, mc, mf, ex]) => mp != null ? { n, kcal: p, P: mp, C: mc, F: mf, ex } : { n, kcal: Math.round(k * p / 100), P: Math.round(prot * p / 100), C: Math.round(carb * p / 100), F: Math.round(fat * p / 100), ex: "" });
   const carbD = mealRows.every(m => m.C != null) && meals[0][3] != null ? mealRows.reduce((t, m) => t + m.C, 0) : carb; // match the meal table when meals have grams
   const pctP = Math.round(prot * 4.1 / k * 100), pctC = Math.round(carbD * 4.1 / k * 100);
-  const rules = [["↑", "Progress", "double progression", "Same weight, add reps. Top of the range on every set → up a step, back to the low reps. 2+ sets below → down. Last set 3+ reps over the top → bigger jump."],
+  const rules = [["↑", "Progress", "double progression", "Same weight, add reps. Top of the range on every set → up a step, back to the low reps. 2+ sets below, two sessions in a row → down. Lowered a set? It builds from its own weight. Last set 3+ reps over the top → bigger jump."],
     ["🎯", "Effort", "beat the goal", "Hit the goal reps on every set, even if it gets hard. On the last set, do as many clean reps as you can. On big lifts, stop when form breaks. Log the real number: extra reps raise your next goal."],
     ["⏱", "Rest", "2–3 min / 90 s", "Heavy lifts 3 min, other compounds 2 min, isolation 90 s, abs 60 s. After an exercise's last set, the timer counts down for the next one."],
     ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."],

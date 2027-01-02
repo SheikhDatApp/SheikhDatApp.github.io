@@ -1,4 +1,4 @@
-const APP_VERSION = { n: 31, date: "2 Jan 2027" }; // shown in Settings · raise on every release, with a CHANGELOG entry and a git tag
+const APP_VERSION = { n: 32, date: "2 Jan 2027" }; // shown in Settings · raise on every release, with a CHANGELOG entry and a git tag
 // ---------- phase config ----------
 const PLAN_V = 3; // bump to reset stored phase settings to the defaults below
 // Phase timeline (all by date): CUT (start, cutWeeks) → MAINTAIN (bridgeWeeks) → BULK (bulkWeeks)

@@ -2,6 +2,12 @@
 
 Newest first. Every release is listed with its commit in `VERSIONS`. To go back: `./restore.sh v30`, then commit and push. Your logs live in Supabase and are not touched.
 
+## v32 · 2 Jan 2027
+- Goals: a set you lowered last time builds from its own weight; at the top of the range, one set at that weight moves up
+- Goals: the weight comes down only after two weak sessions in a row (was one)
+- Goals: a set that fell below the range asks for 2 more reps, not straight back to the bottom of the range
+- Sets logged without signal are sent as soon as the signal is back
+
 ## v31 · 2 Jan 2027
 - Clean-up, the screens stay the same
 - Removed: old-format data conversion, fixed starting weights from 7 Dec, two unused swap exercises, styles of retired designs
