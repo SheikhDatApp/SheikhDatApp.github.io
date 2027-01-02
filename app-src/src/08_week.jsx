@@ -48,6 +48,7 @@ function WeekScreen() {
     { label: "Avg sleep", unit: "h / 7+", now: dailyAvg(D, "sleep", from, to), last: hasLast ? dailyAvg(D, "sleep", lf, lt) : null, up: true, fmt: v => v.toFixed(1), dec: 1 },
     { label: "Protein days", unit: `/ 7 (≥ ${ph.protein - 10} g)`, now: daysIn(D, from, to).filter(d => (D.days[d].protein || 0) >= ph.protein - 10).length, last: hasLast ? daysIn(D, lf, lt).filter(d => (D.days[d].protein || 0) >= ph.protein - 10).length : null, up: true, fmt: v => v },
     { label: "Avg protein", unit: `g / ${ph.protein}`, now: dailyAvg(D, "protein", from, to), last: hasLast ? dailyAvg(D, "protein", lf, lt) : null, up: true, fmt: v => Math.round(v) },
+    { label: "Avg water", wide: true, unit: `/ ${WATER_ML / 1000} L`, now: (v => v == null ? v : v / 1000)(dailyAvg(D, "water", from, to)), last: hasLast ? (v => v == null ? v : v / 1000)(dailyAvg(D, "water", lf, lt)) : null, up: true, fmt: v => v.toFixed(1), dec: 1 },
   ];
   const verdict = coachVerdict(A);
   const ws = from;
@@ -92,7 +93,7 @@ function WeekScreen() {
             col = flat || r.up === null ? "var(--mu)" : (delta > 0) === r.up ? "var(--ok)" : "var(--bad)";
           }
           const dTxt = delta == null ? "" : (delta > 0 ? "▲ " : "▼ ") + (r.pct ? Math.abs(delta).toFixed(0) + "%" : r.dec ? Math.abs(delta).toFixed(1) : Math.abs(Math.round(delta)));
-          return <Tile key={r.label} label={r.label.replace("Avg ", "").replace(/^./, c => c.toUpperCase())} value={r.now != null ? r.fmt(r.now) : "—"} unit={r.unit.split(" ")[0] === "/" ? r.unit : r.unit.split(" ")[0]} sub={dTxt || (r.last != null ? "last " + r.fmt(r.last) : "")} subColor={dTxt ? col : undefined} />;
+          return <Tile key={r.label} style={r.wide ? { gridColumn: "1 / -1" } : undefined} bar={r.wide ? (r.now || 0) * 1000 / WATER_ML * 100 : undefined} label={r.label} value={r.now != null ? r.fmt(r.now) : "—"} unit={r.unit.split(" ")[0] === "/" ? r.unit : r.unit.split(" ")[0]} sub={dTxt || (r.last != null ? "last " + r.fmt(r.last) : "")} subColor={dTxt ? col : undefined} />;
         })}
       </div>
       <Lbl>MORE</Lbl>
@@ -145,7 +146,7 @@ function weekText(A, wk, from, to) {
     const x = (D.days || {})[d] || {}; const dd = DAYS[schedFor(d)];
     const bits = [];
     if (x.weight != null) bits.push(x.weight + " kg"); if (x.kcal != null) bits.push(x.kcal.toLocaleString() + " kcal"); if (x.protein != null) bits.push("P " + x.protein);
-    if (x.steps != null) bits.push(x.steps.toLocaleString() + " steps"); if (x.sleep != null) bits.push("sleep " + x.sleep.toFixed(1) + " h");
+    if (x.steps != null) bits.push(x.steps.toLocaleString() + " steps"); if (x.water) bits.push("water " + litres(x.water) + " L"); if (x.sleep != null) bits.push("sleep " + x.sleep.toFixed(1) + " h");
     (x.walks || []).forEach(w => bits.push(`${w.type} ${w.min} min${w.speed ? " " + w.speed + " km/h" : ""}${w.incline ? " " + w.incline + "%" : ""}${w.hr ? " HR " + w.hr : ""}`));
     out.push(`\n${DAY_SHORT[dowOf(d)]} ${fmtD(d)} · ${dd.name}${A.isRefeed(d) ? " · cheat day" : ""}: ${bits.length ? bits.join(" · ") : "nothing logged"}`);
     Object.keys(x.lifts || {}).forEach(id => { const sets = x.lifts[id].filter(setFilled); if (!sets.length) return;

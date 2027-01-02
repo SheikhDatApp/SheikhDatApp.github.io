@@ -157,6 +157,7 @@ function TodayScreen() {
             ? <Tile label="Waist" ok={t("m").done} sub="Saturday"><Num bare value={waistToday} onChange={v => A.setWaistOn(ld, v)} placeholder="— cm" /></Tile>
             : <div className="tile" style={{ display: "flex", alignItems: "center", justifyContent: "center", color: dl.note ? "var(--acc)" : "var(--dim)", fontSize: 13, cursor: "pointer" }} onClick={() => setShowNote(!showNote)}>{dl.note ? "✎ comment" : "＋ comment"}</div>}
         </div>
+        <WaterRow key={"w" + ld} ml={dl.water} onChange={v => A.setDaily("water", v)} />
         {monthly && <div className="tile monthly" data-go="waist">
           <div className="tt">📸 Monthly check <span className="dim">every 4 weeks</span></div>
           <label className="mchk"><input type="checkbox" checked={!!mToday.photos} onChange={e => A.setMonthly(ld, { photos: e.target.checked || undefined })} /><span>Photos · front, side, back</span></label>
@@ -203,8 +204,9 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
         const entries = exHistory(D, ex.id);
         const bw = !!ex.bw;
         const last = lastSession(entries, today);
-        const lastEff = last ? (dayOf(D, last.date).effort || {})[ex.id] : null;
-        let prog = bw ? null : nextTarget(ex, entries, last, rmin, rmax, mult, today, lastEff);
+        const ref = fullSession(entries, today, A.wasDeload); // the session today's goal builds on
+        const lastEff = ref ? (dayOf(D, ref.date).effort || {})[ex.id] : null;
+        let prog = bw ? null : nextTarget(ex, entries, ref, rmin, rmax, mult, today, lastEff);
         const pin = bw ? null : A.pinFor(ex.id);
         const pinActive = pin && pin.w != null && (!last || pin.date >= last.date);
         if (pinActive) prog = { w: mult < 1 ? roundTo(pin.w * mult, loadStep(ex, pin.w)) : pin.w, dir: pin.coach ? "coach" : "pin" };
@@ -216,11 +218,13 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
           else prog = null;
         }
         const target = prog ? prog.w : null;
+        const isTime = /sec/.test(ex.r);
+        const goals = repGoals(ref && ref.date >= addDays(today, -56) ? ref : null, bw ? null : target, nS, rmin, rmax, lastEff, isDeload || mult < 1 || isTime);
         const todaySets = A.setsOn(showDate, ex.id);
         const done = Array.from({ length: nS }).filter((_, si) => (todaySets[si] || {}).done).length;
         const open = openEx === ei;
         const mark = prog ? (prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "coach" || prog.dir === "pin" ? " 📌" : "") : "";
-        const tline = bw ? `${ex.r}${/sec/.test(ex.r) ? "" : " reps"}` : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${ex.r}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
+        const tline = bw ? (isTime ? ex.r : `${repText(goals)} reps`) : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${repText(goals)}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
         const pn = panel[ex.id];
         const prev = bw ? null : bestBefore(entries, showDate);
         const isPR = st => st && st.done && prev && e1rm(st) > prev.v + 0.01;
@@ -240,7 +244,7 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
             </div>
             {open && (
               <div className="exb">
-                <div className="dim" style={{ fontSize: 11, marginBottom: 10 }}>{last ? `Last ${fmtD(last.date)}: ${sessionText(last)}` : "No history yet"} · rest {ex.rest}</div>
+                <div className="dim" style={{ fontSize: 11, marginBottom: 10 }}>{last ? `Last ${fmtD(last.date)}: ${sessionText(last)}` : "No history yet"} · range {ex.r} · rest {ex.rest}</div>
                 {warmPlan && warmPlan.map((wp, wi) => { const ws = warmSets[wi] || {}; const won = !!ws.done;
                   return (
                     <div className="setgrid warm" key={"w" + wi} style={{ marginBottom: 8, gridTemplateColumns: "24px 1fr 1fr 42px" }}>
@@ -259,10 +263,10 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
                     <div className="setgrid" key={si} style={{ marginBottom: 8, gridTemplateColumns: "24px 1fr 1fr 42px" }}>
                       <span className="dim" style={{ fontSize: 12, fontWeight: 700 }}>{isPR(st) ? "🏆" : si + 1}</span>
                       {bw ? <span className="dim" style={{ textAlign: "center", fontSize: 12 }}>BW</span> : <Num value={st.w} placeholder={target != null ? fmtKg(target) : "kg"} onChange={v => A.setSet(ex.id, nS, si, { w: v })} />}
-                      <Num value={st.r} placeholder={String(rmin)} dec={false} onChange={v => A.setSet(ex.id, nS, si, { r: v })} />
+                      <Num value={st.r} placeholder={String(goals[si])} dec={false} onChange={v => A.setSet(ex.id, nS, si, { r: v })} />
                       <button className={"chk" + (on ? " on" : "")} style={on ? { background: "var(--ok)", borderColor: "var(--ok)" } : null} onClick={() => {
                         const patch = { done: !on };
-                        if (!on) { if (!bw && st.w == null && target != null) patch.w = target; if (st.r == null) patch.r = rmin; }
+                        if (!on) { if (!bw && st.w == null && target != null) patch.w = target; if (st.r == null) patch.r = goals[si]; }
                         A.setSet(ex.id, nS, si, patch);
                         if (!on) {
                           // last set of this exercise → rest for the NEXT exercise (shorter if it starts with warm-ups)
@@ -365,24 +369,60 @@ function SleepInput({ value, onChange }) {
   );
 }
 
-// Double progression from your LAST session (not your all-time best):
-// every set at the top weight hit the top of the range → go up one step;
-// more than one set below the bottom of the range → come down one step; otherwise repeat.
+// Double progression from your last full session (deload weeks are skipped), not your all-time best:
+// every set at the same weight hit the top of the range → go up one step;
+// more than one set below the bottom of the range → come down one step; otherwise same weight, more reps.
 // No session in the last 8 weeks → 90% of your best working set.
-const loadStep = (ex, w) => (ex.db ? (w >= 40 ? 4 : 2) : w < 15 ? 1.25 : 2.5); // dumbbells logged as both added: +2 = +1 kg each
-// effort of the last session's final set: "e" easy → bigger jump / move up a step even below the top of the range;
-// "h" grinder → hold instead of going up; "r" or none → normal double progression
+const loadStep = (ex, w) => (ex.db ? (w >= 40 ? 4 : 2) : w < 15 ? 1.25 : w >= 70 ? 5 : 2.5); // dumbbells logged as both added: +2 = +1 kg each
+const fullSession = (hist, before, skip) => lastSession((hist || []).filter(e => !skip(e.date)), before) || lastSession(hist, before);
+const topAll = (en, rmax) => { const ss = en.sets.filter(setFilled), top = Math.max(...ss.map(s => s.w || 0)); return ss.length > 1 && ss.every(s => (s.w || 0) === top && (s.r || 0) >= rmax) ? top : null; };
+// effort of that session's final set: "e" easy → bigger jump / move up a step even below the top of the range;
+// "h" grinder → still go up if the step is small enough that fewer reps offset it; if not, repeat once, then go up
 function nextTarget(ex, hist, last, rmin, rmax, mult, today, eff) {
   const recent = last && last.date >= addDays(today, -56) ? last : null;
   if (!recent) { const b = workingBest(hist, rmin); return b ? { w: roundTo(b.w * 0.9 * mult, loadStep(ex, b.w)), dir: "" } : null; }
-  const top = Math.max(...recent.sets.map(s => s.w || 0)); if (!top) return null;
-  const atTop = recent.sets.filter(s => s.w === top);
+  const sets = recent.sets.filter(setFilled);
+  const top = Math.max(...sets.map(s => s.w || 0)); if (!top) return null;
+  const atTop = sets.filter(s => s.w === top);
   const step = loadStep(ex, top);
   let w = top, dir = "";
-  if (atTop.every(s => (s.r || 0) >= rmax)) { if (eff === "h") { w = top; dir = ""; } else { w = top + step * (eff === "e" ? 2 : 1); dir = "up"; } }
+  if (topAll(recent, rmax)) {
+    const before = lastSession(hist, recent.date); const bar = ex.bar || 0;
+    const easyStep = (top + step + bar) * (1 + rmin / 30) <= (top + bar) * (1 + rmax / 30) * 1.03;
+    if (eff !== "h" || easyStep || (before && topAll(before, rmax) === top)) { w = top + step * (eff === "e" ? 2 : 1); dir = "up"; }
+  }
   else if (atTop.filter(s => (s.r || 0) < rmin).length > 1) { w = Math.max(step, top - step); dir = "down"; }
-  else if (eff === "e" && atTop.every(s => (s.r || 0) >= rmin)) { w = top + step; dir = "up"; }
+  else if (eff === "e" && sets.every(s => s.w === top && (s.r || 0) >= rmin)) { w = top + step; dir = "up"; }
   return { w: mult < 1 ? roundTo(w * mult, step) : w, dir };
+}
+// reps to aim for on each set: new weight → bottom of the range; same weight → match last time and add a rep
+// on the first 2 sets that still have room (1 if the last session was a grinder)
+function repGoals(last, w, n, rmin, rmax, eff, hold) {
+  let add = hold ? 0 : eff === "h" ? 1 : 2;
+  return Array.from({ length: n }, (_, i) => {
+    const s = !hold && last ? last.sets[i] : null;
+    if (!setFilled(s) || (w != null && s.w !== w) || (s.r || 0) < rmin) return rmin;
+    if (s.r >= rmax) return rmax;
+    return add > 0 ? (add--, s.r + 1) : s.r;
+  });
+}
+const repText = g => (g.every(r => r === g[0]) ? String(g[0]) : g.join(" · "));
+
+// 💧 water: type the ml and tap + (the box remembers your last amount); tap the total to correct it. Saved in ml.
+const litres = ml => Math.round((ml || 0) / 10) / 100;
+function WaterRow({ ml, onChange }) {
+  const [add, setAdd] = useState(() => { try { return +localStorage.getItem("recomp:waterMl") || 500; } catch (e) { return 500; } });
+  const ok = add >= 1 && add <= 3000;
+  const plus = () => { if (!ok) return; try { localStorage.setItem("recomp:waterMl", String(add)); } catch (e) {} onChange((ml || 0) + add); };
+  return (
+    <div className={"tile water" + ((ml || 0) >= WATER_ML ? " ok" : "")}>
+      <div className="wt"><div className="tt">💧 Water</div>
+        <div className="wv"><Num bare value={ml ? litres(ml) : null} onChange={v => onChange(v ? Math.round(v * 1000) : null)} placeholder="0" /><small>/ {WATER_ML / 1000} L</small></div></div>
+      <label className="wbox"><Num value={add} onChange={setAdd} placeholder="ml" dec={false} /><span>ml</span></label>
+      <button className="wplus" disabled={!ok} aria-label="Add water" onClick={plus}>+</button>
+      <i style={{ width: Math.min(100, (ml || 0) / WATER_ML * 100) + "%" }} />
+    </div>
+  );
 }
 
 // optional comment: a small link that opens a text box; saved with your data (shows up in the CSV export)

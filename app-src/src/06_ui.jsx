@@ -60,6 +60,11 @@ table.t{width:100%;border-collapse:collapse;font-size:12px}table.t td,table.t th
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;letter-spacing:.6px;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--c,var(--acc)) 14%,transparent);color:var(--c,var(--acc));white-space:nowrap;border:none;font-family:inherit;cursor:default}
 button.chip,a.chip{cursor:pointer}
 .lbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--dim);margin:14px 2px 0;display:flex;justify-content:space-between;align-items:baseline}
+.water{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px}.water .wt{flex:1;min-width:0}.water .tt{justify-content:flex-start}
+.water .wv{display:flex;align-items:baseline;gap:4px}.water .wv .num-input.bare{width:52px;flex:none}.water small{font-size:12px;color:var(--dim)}
+.water .wbox{position:relative;width:96px}.water .wbox .num-input{width:100%;box-sizing:border-box;padding-right:30px}.water .wbox span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--dim);pointer-events:none}
+.wplus{all:unset;box-sizing:border-box;cursor:pointer;width:44px;height:44px;border-radius:12px;background:#38bdf8;color:#04202e;font-size:24px;font-weight:700;text-align:center;line-height:42px;flex:none}.wplus:disabled{opacity:.35}
+.tile.wb{position:relative;overflow:hidden}.water>i,.wb>i{position:absolute;left:0;bottom:0;height:3px;background:#38bdf8;transition:width .3s}
 .wbar{height:4px;border-radius:9px;background:var(--line);overflow:hidden;margin:-2px 2px 2px}.wbar i{display:block;height:100%;border-radius:9px;background:var(--acc);transition:width .3s}
 .lbl b{color:var(--mu);font-weight:600;letter-spacing:0;font-size:11px}
 .hero{display:flex;align-items:center;gap:16px;padding:18px;border-radius:20px;background:linear-gradient(140deg,color-mix(in srgb,var(--c) 14%,transparent),var(--card) 60%);border:1px solid color-mix(in srgb,var(--c) 22%,transparent)}
@@ -206,12 +211,13 @@ function LineChart({ series, xmin, xmax, ymin, ymax, height, xlabels, unit }) {
 // Title case for section names written in CAPS ("WEIGHT LOG" → "Weight log")
 const tc = t => (typeof t === "string" && t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t);
 const Lbl = ({ children, right }) => <div className="lbl"><span>{children}</span>{right != null && <b>{right}</b>}</div>;
-function Tile({ label, value, unit, sub, subColor, ok, children, style, onClick }) {
+function Tile({ label, value, unit, sub, subColor, ok, children, style, onClick, bar }) {
   return (
-    <div className={"tile" + (ok ? " ok" : "")} style={style} onClick={onClick}>
+    <div className={"tile" + (ok ? " ok" : "") + (bar != null ? " wb" : "")} style={style} onClick={onClick}>
       <div className="tt">{label}</div>
       {children || <div className="tv">{value}{unit && <small> {unit}</small>}</div>}
       {sub && <div className="ts" style={{ color: subColor }}>{sub}</div>}
+      {bar != null && <i style={{ width: Math.min(100, bar) + "%" }} />}
     </div>
   );
 }

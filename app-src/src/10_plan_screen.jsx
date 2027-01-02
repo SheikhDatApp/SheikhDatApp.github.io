@@ -83,7 +83,7 @@ function PlanScreen() {
   const mealRows = meals.map(([n, p, c, mp, mc, mf, ex]) => mp != null ? { n, kcal: p, P: mp, C: mc, F: mf, ex } : { n, kcal: Math.round(k * p / 100), P: Math.round(prot * p / 100), C: Math.round(carb * p / 100), F: Math.round(fat * p / 100), ex: "" });
   const carbD = mealRows.every(m => m.C != null) && meals[0][3] != null ? mealRows.reduce((t, m) => t + m.C, 0) : carb; // match the meal table when meals have grams
   const pctP = Math.round(prot * 4.1 / k * 100), pctC = Math.round(carbD * 4.1 / k * 100);
-  const rules = [["↑", "Progress", "double progression", "Top of the range on every set → up a step. 2+ sets below → down. Last set Easy → bigger jump · Grinder → hold."],
+  const rules = [["↑", "Progress", "double progression", "Same weight, add reps. Top of the range on every set → up a step, back to the low reps. 2+ sets below → down. Last set Easy → bigger jump."],
     ["🎯", "Effort", "1–2 reps left", "Compounds stop 1–2 reps before failure, isolation 0–1. Clean reps only."],
     ["⏱", "Rest", "2–3 min / 90 s", "Heavy lifts 3 min, other compounds 2 min, isolation 90 s, abs 60 s. After an exercise's last set, the timer counts down for the next one."],
     ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."],

@@ -108,7 +108,7 @@ const PHASES = {
       lift: 20,
       tag: "Build-up"
     } : {
-      park: 70,
+      park: 30,
       lift: 30,
       tag: "Full"
     },
@@ -134,7 +134,7 @@ const PHASES = {
     },
     mult: () => 1,
     cardio: () => ({
-      park: 40,
+      park: 30,
       lift: 15,
       tag: "Ramadan"
     }),
@@ -472,6 +472,7 @@ let OVERRIDES = {};
 const baseSched = date => SCHEDULE[dowOf(date)];
 const schedFor = date => OVERRIDES[date] && DAYS[OVERRIDES[date].k] ? OVERRIDES[date].k : baseSched(date);
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
+const WATER_ML = 3000;
 const DAY_EMO = {
   UA: "🔺",
   UB: "🔺",
@@ -2097,6 +2098,7 @@ function App() {
   const rawWeek = today < P.start ? 0 : Math.floor(diffDays(wk0, today) / 7) + 1;
   const phaseWeek = today <= phaseEnd ? Math.min(rawWeek, ph.weeks) : rawWeek;
   const isDeload = ph.deload.includes(phaseWeek);
+  const wasDeload = d => d >= P.start && ph.deload.includes(Math.floor(diffDays(wk0, d) / 7) + 1);
   const [pushSt, setPushSt] = useState("off");
   PUSH.on = pushSt === "on";
   PUSH.rest = (S.notif || {}).rest !== false;
@@ -2464,6 +2466,7 @@ function App() {
     });
   });
   const A = {
+    wasDeload,
     restPush,
     pushSt,
     pushMsg,
@@ -2825,6 +2828,11 @@ table.t{width:100%;border-collapse:collapse;font-size:12px}table.t td,table.t th
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;letter-spacing:.6px;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--c,var(--acc)) 14%,transparent);color:var(--c,var(--acc));white-space:nowrap;border:none;font-family:inherit;cursor:default}
 button.chip,a.chip{cursor:pointer}
 .lbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--dim);margin:14px 2px 0;display:flex;justify-content:space-between;align-items:baseline}
+.water{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px}.water .wt{flex:1;min-width:0}.water .tt{justify-content:flex-start}
+.water .wv{display:flex;align-items:baseline;gap:4px}.water .wv .num-input.bare{width:52px;flex:none}.water small{font-size:12px;color:var(--dim)}
+.water .wbox{position:relative;width:96px}.water .wbox .num-input{width:100%;box-sizing:border-box;padding-right:30px}.water .wbox span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--dim);pointer-events:none}
+.wplus{all:unset;box-sizing:border-box;cursor:pointer;width:44px;height:44px;border-radius:12px;background:#38bdf8;color:#04202e;font-size:24px;font-weight:700;text-align:center;line-height:42px;flex:none}.wplus:disabled{opacity:.35}
+.tile.wb{position:relative;overflow:hidden}.water>i,.wb>i{position:absolute;left:0;bottom:0;height:3px;background:#38bdf8;transition:width .3s}
 .wbar{height:4px;border-radius:9px;background:var(--line);overflow:hidden;margin:-2px 2px 2px}.wbar i{display:block;height:100%;border-radius:9px;background:var(--acc);transition:width .3s}
 .lbl b{color:var(--mu);font-weight:600;letter-spacing:0;font-size:11px}
 .hero{display:flex;align-items:center;gap:16px;padding:18px;border-radius:20px;background:linear-gradient(140deg,color-mix(in srgb,var(--c) 14%,transparent),var(--card) 60%);border:1px solid color-mix(in srgb,var(--c) 22%,transparent)}
@@ -3130,10 +3138,11 @@ function Tile({
   ok,
   children,
   style,
-  onClick
+  onClick,
+  bar
 }) {
   return React.createElement("div", {
-    className: "tile" + (ok ? " ok" : ""),
+    className: "tile" + (ok ? " ok" : "") + (bar != null ? " wb" : ""),
     style: style,
     onClick: onClick
   }, React.createElement("div", {
@@ -3145,7 +3154,11 @@ function Tile({
     style: {
       color: subColor
     }
-  }, sub));
+  }, sub), bar != null && React.createElement("i", {
+    style: {
+      width: Math.min(100, bar) + "%"
+    }
+  }));
 }
 function Ring({
   pct,
@@ -3808,7 +3821,11 @@ function TodayScreen() {
       cursor: "pointer"
     },
     onClick: () => setShowNote(!showNote)
-  }, dl.note ? "✎ comment" : "＋ comment")), monthly && React.createElement("div", {
+  }, dl.note ? "✎ comment" : "＋ comment")), React.createElement(WaterRow, {
+    key: "w" + ld,
+    ml: dl.water,
+    onChange: v => A.setDaily("water", v)
+  }), monthly && React.createElement("div", {
     className: "tile monthly",
     "data-go": "waist"
   }, React.createElement("div", {
@@ -3950,8 +3967,9 @@ function LiftList({
     const entries = exHistory(D, ex.id);
     const bw = !!ex.bw;
     const last = lastSession(entries, today);
-    const lastEff = last ? (dayOf(D, last.date).effort || {})[ex.id] : null;
-    let prog = bw ? null : nextTarget(ex, entries, last, rmin, rmax, mult, today, lastEff);
+    const ref = fullSession(entries, today, A.wasDeload);
+    const lastEff = ref ? (dayOf(D, ref.date).effort || {})[ex.id] : null;
+    let prog = bw ? null : nextTarget(ex, entries, ref, rmin, rmax, mult, today, lastEff);
     const pin = bw ? null : A.pinFor(ex.id);
     const pinActive = pin && pin.w != null && (!last || pin.date >= last.date);
     if (pinActive) prog = {
@@ -3974,13 +3992,15 @@ function LiftList({
       } else prog = null;
     }
     const target = prog ? prog.w : null;
+    const isTime = /sec/.test(ex.r);
+    const goals = repGoals(ref && ref.date >= addDays(today, -56) ? ref : null, bw ? null : target, nS, rmin, rmax, lastEff, isDeload || mult < 1 || isTime);
     const todaySets = A.setsOn(showDate, ex.id);
     const done = Array.from({
       length: nS
     }).filter((_, si) => (todaySets[si] || {}).done).length;
     const open = openEx === ei;
     const mark = prog ? prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "coach" || prog.dir === "pin" ? " 📌" : "" : "";
-    const tline = bw ? `${ex.r}${/sec/.test(ex.r) ? "" : " reps"}` : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${ex.r}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
+    const tline = bw ? isTime ? ex.r : `${repText(goals)} reps` : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${repText(goals)}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
     const pn = panel[ex.id];
     const prev = bw ? null : bestBefore(entries, showDate);
     const isPR = st => st && st.done && prev && e1rm(st) > prev.v + 0.01;
@@ -4028,7 +4048,7 @@ function LiftList({
         fontSize: 11,
         marginBottom: 10
       }
-    }, last ? `Last ${fmtD(last.date)}: ${sessionText(last)}` : "No history yet", " · rest ", ex.rest), warmPlan && warmPlan.map((wp, wi) => {
+    }, last ? `Last ${fmtD(last.date)}: ${sessionText(last)}` : "No history yet", " · range ", ex.r, " · rest ", ex.rest), warmPlan && warmPlan.map((wp, wi) => {
       const ws = warmSets[wi] || {};
       const won = !!ws.done;
       return React.createElement("div", {
@@ -4111,7 +4131,7 @@ function LiftList({
         })
       }), React.createElement(Num, {
         value: st.r,
-        placeholder: String(rmin),
+        placeholder: String(goals[si]),
         dec: false,
         onChange: v => A.setSet(ex.id, nS, si, {
           r: v
@@ -4128,7 +4148,7 @@ function LiftList({
           };
           if (!on) {
             if (!bw && st.w == null && target != null) patch.w = target;
-            if (st.r == null) patch.r = rmin;
+            if (st.r == null) patch.r = goals[si];
           }
           A.setSet(ex.id, nS, si, patch);
           if (!on) {
@@ -4442,7 +4462,13 @@ function SleepInput({
     }
   }, "min"));
 }
-const loadStep = (ex, w) => ex.db ? w >= 40 ? 4 : 2 : w < 15 ? 1.25 : 2.5;
+const loadStep = (ex, w) => ex.db ? w >= 40 ? 4 : 2 : w < 15 ? 1.25 : w >= 70 ? 5 : 2.5;
+const fullSession = (hist, before, skip) => lastSession((hist || []).filter(e => !skip(e.date)), before) || lastSession(hist, before);
+const topAll = (en, rmax) => {
+  const ss = en.sets.filter(setFilled),
+    top = Math.max(...ss.map(s => s.w || 0));
+  return ss.length > 1 && ss.every(s => (s.w || 0) === top && (s.r || 0) >= rmax) ? top : null;
+};
 function nextTarget(ex, hist, last, rmin, rmax, mult, today, eff) {
   const recent = last && last.date >= addDays(today, -56) ? last : null;
   if (!recent) {
@@ -4452,24 +4478,25 @@ function nextTarget(ex, hist, last, rmin, rmax, mult, today, eff) {
       dir: ""
     } : null;
   }
-  const top = Math.max(...recent.sets.map(s => s.w || 0));
+  const sets = recent.sets.filter(setFilled);
+  const top = Math.max(...sets.map(s => s.w || 0));
   if (!top) return null;
-  const atTop = recent.sets.filter(s => s.w === top);
+  const atTop = sets.filter(s => s.w === top);
   const step = loadStep(ex, top);
   let w = top,
     dir = "";
-  if (atTop.every(s => (s.r || 0) >= rmax)) {
-    if (eff === "h") {
-      w = top;
-      dir = "";
-    } else {
+  if (topAll(recent, rmax)) {
+    const before = lastSession(hist, recent.date);
+    const bar = ex.bar || 0;
+    const easyStep = (top + step + bar) * (1 + rmin / 30) <= (top + bar) * (1 + rmax / 30) * 1.03;
+    if (eff !== "h" || easyStep || before && topAll(before, rmax) === top) {
       w = top + step * (eff === "e" ? 2 : 1);
       dir = "up";
     }
   } else if (atTop.filter(s => (s.r || 0) < rmin).length > 1) {
     w = Math.max(step, top - step);
     dir = "down";
-  } else if (eff === "e" && atTop.every(s => (s.r || 0) >= rmin)) {
+  } else if (eff === "e" && sets.every(s => s.w === top && (s.r || 0) >= rmin)) {
     w = top + step;
     dir = "up";
   }
@@ -4477,6 +4504,69 @@ function nextTarget(ex, hist, last, rmin, rmax, mult, today, eff) {
     w: mult < 1 ? roundTo(w * mult, step) : w,
     dir
   };
+}
+function repGoals(last, w, n, rmin, rmax, eff, hold) {
+  let add = hold ? 0 : eff === "h" ? 1 : 2;
+  return Array.from({
+    length: n
+  }, (_, i) => {
+    const s = !hold && last ? last.sets[i] : null;
+    if (!setFilled(s) || w != null && s.w !== w || (s.r || 0) < rmin) return rmin;
+    if (s.r >= rmax) return rmax;
+    return add > 0 ? (add--, s.r + 1) : s.r;
+  });
+}
+const repText = g => g.every(r => r === g[0]) ? String(g[0]) : g.join(" · ");
+const litres = ml => Math.round((ml || 0) / 10) / 100;
+function WaterRow({
+  ml,
+  onChange
+}) {
+  const [add, setAdd] = useState(() => {
+    try {
+      return +localStorage.getItem("recomp:waterMl") || 500;
+    } catch (e) {
+      return 500;
+    }
+  });
+  const ok = add >= 1 && add <= 3000;
+  const plus = () => {
+    if (!ok) return;
+    try {
+      localStorage.setItem("recomp:waterMl", String(add));
+    } catch (e) {}
+    onChange((ml || 0) + add);
+  };
+  return React.createElement("div", {
+    className: "tile water" + ((ml || 0) >= WATER_ML ? " ok" : "")
+  }, React.createElement("div", {
+    className: "wt"
+  }, React.createElement("div", {
+    className: "tt"
+  }, "💧 Water"), React.createElement("div", {
+    className: "wv"
+  }, React.createElement(Num, {
+    bare: true,
+    value: ml ? litres(ml) : null,
+    onChange: v => onChange(v ? Math.round(v * 1000) : null),
+    placeholder: "0"
+  }), React.createElement("small", null, "/ ", WATER_ML / 1000, " L"))), React.createElement("label", {
+    className: "wbox"
+  }, React.createElement(Num, {
+    value: add,
+    onChange: setAdd,
+    placeholder: "ml",
+    dec: false
+  }), React.createElement("span", null, "ml")), React.createElement("button", {
+    className: "wplus",
+    disabled: !ok,
+    "aria-label": "Add water",
+    onClick: plus
+  }, "+"), React.createElement("i", {
+    style: {
+      width: Math.min(100, (ml || 0) / WATER_ML * 100) + "%"
+    }
+  }));
 }
 function Comment({
   value,
@@ -4900,6 +4990,15 @@ function WeekScreen() {
     last: hasLast ? dailyAvg(D, "protein", lf, lt) : null,
     up: true,
     fmt: v => Math.round(v)
+  }, {
+    label: "Avg water",
+    wide: true,
+    unit: `/ ${WATER_ML / 1000} L`,
+    now: (v => v == null ? v : v / 1000)(dailyAvg(D, "water", from, to)),
+    last: hasLast ? (v => v == null ? v : v / 1000)(dailyAvg(D, "water", lf, lt)) : null,
+    up: true,
+    fmt: v => v.toFixed(1),
+    dec: 1
   }];
   const verdict = coachVerdict(A);
   const ws = from;
@@ -5012,7 +5111,11 @@ function WeekScreen() {
     const dTxt = delta == null ? "" : (delta > 0 ? "▲ " : "▼ ") + (r.pct ? Math.abs(delta).toFixed(0) + "%" : r.dec ? Math.abs(delta).toFixed(1) : Math.abs(Math.round(delta)));
     return React.createElement(Tile, {
       key: r.label,
-      label: r.label.replace("Avg ", "").replace(/^./, c => c.toUpperCase()),
+      style: r.wide ? {
+        gridColumn: "1 / -1"
+      } : undefined,
+      bar: r.wide ? (r.now || 0) * 1000 / WATER_ML * 100 : undefined,
+      label: r.label,
       value: r.now != null ? r.fmt(r.now) : "—",
       unit: r.unit.split(" ")[0] === "/" ? r.unit : r.unit.split(" ")[0],
       sub: dTxt || (r.last != null ? "last " + r.fmt(r.last) : ""),
@@ -5109,6 +5212,7 @@ function weekText(A, wk, from, to) {
     if (x.kcal != null) bits.push(x.kcal.toLocaleString() + " kcal");
     if (x.protein != null) bits.push("P " + x.protein);
     if (x.steps != null) bits.push(x.steps.toLocaleString() + " steps");
+    if (x.water) bits.push("water " + litres(x.water) + " L");
     if (x.sleep != null) bits.push("sleep " + x.sleep.toFixed(1) + " h");
     (x.walks || []).forEach(w => bits.push(`${w.type} ${w.min} min${w.speed ? " " + w.speed + " km/h" : ""}${w.incline ? " " + w.incline + "%" : ""}${w.hr ? " HR " + w.hr : ""}`));
     out.push(`\n${DAY_SHORT[dowOf(d)]} ${fmtD(d)} · ${dd.name}${A.isRefeed(d) ? " · cheat day" : ""}: ${bits.length ? bits.join(" · ") : "nothing logged"}`);
@@ -5768,7 +5872,7 @@ function PlanScreen() {
   const carbD = mealRows.every(m => m.C != null) && meals[0][3] != null ? mealRows.reduce((t, m) => t + m.C, 0) : carb;
   const pctP = Math.round(prot * 4.1 / k * 100),
     pctC = Math.round(carbD * 4.1 / k * 100);
-  const rules = [["↑", "Progress", "double progression", "Top of the range on every set → up a step. 2+ sets below → down. Last set Easy → bigger jump · Grinder → hold."], ["🎯", "Effort", "1–2 reps left", "Compounds stop 1–2 reps before failure, isolation 0–1. Clean reps only."], ["⏱", "Rest", "2–3 min / 90 s", "Heavy lifts 3 min, other compounds 2 min, isolation 90 s, abs 60 s. After an exercise's last set, the timer counts down for the next one."], ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."], ["½", "Deload", "week " + (ph.deload.length ? ph.deload.join(" + ") : "—"), "Half the sets, same weights. Take one early if lifts ↓ AND under 6 h sleep most nights."], ["🍕", "Cheat meal", cheat ? DAY_SHORT[S.refeedDow] + " · ≤ 2,500" : "none this phase", "Light, high-protein breakfast and lunch (~850 kcal), then one free meal of 1,000–1,300. Check menu calories; skip soda and dessert. Next day straight back to plan."]];
+  const rules = [["↑", "Progress", "double progression", "Same weight, add reps. Top of the range on every set → up a step, back to the low reps. 2+ sets below → down. Last set Easy → bigger jump."], ["🎯", "Effort", "1–2 reps left", "Compounds stop 1–2 reps before failure, isolation 0–1. Clean reps only."], ["⏱", "Rest", "2–3 min / 90 s", "Heavy lifts 3 min, other compounds 2 min, isolation 90 s, abs 60 s. After an exercise's last set, the timer counts down for the next one."], ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."], ["½", "Deload", "week " + (ph.deload.length ? ph.deload.join(" + ") : "—"), "Half the sets, same weights. Take one early if lifts ↓ AND under 6 h sleep most nights."], ["🍕", "Cheat meal", cheat ? DAY_SHORT[S.refeedDow] + " · ≤ 2,500" : "none this phase", "Light, high-protein breakfast and lunch (~850 kcal), then one free meal of 1,000–1,300. Check menu calories; skip soda and dessert. Next day straight back to plan."]];
   const days2 = n => Math.max(0, diffDays(today, n));
   return React.createElement(React.Fragment, null, React.createElement("div", {
     className: "seg"

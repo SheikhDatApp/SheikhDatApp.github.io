@@ -11,7 +11,7 @@ const PHASES = {
     kcalBase: 1850, kcalFri: 2250, protein: 170, fat: 60, fiber: 30, steps: 10000, stepsMin: 10000,
     rate: { lo: -1.0, hi: -0.5, ideal: "-0.5 to -0.8" },
     mult: w => (w === 1 ? 0.9 : 1),
-    cardio: w => (w <= 2 ? { park: 50, lift: 20, tag: "Build-up" } : { park: 70, lift: 30, tag: "Full" }),
+    cardio: w => (w <= 2 ? { park: 50, lift: 20, tag: "Build-up" } : { park: 30, lift: 30, tag: "Full" }),
     blurb: "Main fat-loss phase until Ramadan. 1,850 kcal, 170 g protein, 10k steps, 4 lifts. Goal for the whole cut (incl. Ramadan): 77 kg and a waist ≤ 88 cm by Eid.",
   },
   ramadan: {
@@ -19,7 +19,7 @@ const PHASES = {
     kcalBase: 2000, kcalFri: 2400, protein: 170, fat: 65, fiber: 30, steps: 8000, stepsMin: 7000,
     rate: { lo: -0.7, hi: -0.2, ideal: "-0.25 to -0.5" },
     mult: () => 1,
-    cardio: () => ({ park: 40, lift: 15, tag: "Ramadan" }),
+    cardio: () => ({ park: 30, lift: 15, tag: "Ramadan" }),
     blurb: "Gentle cut while fasting: ~2,000 kcal across iftar, a post-workout meal and suhoor. Train 1–2 h after iftar. Week 1 is a deload while you adjust.",
   },
   bridge: {
@@ -93,6 +93,7 @@ let OVERRIDES = {}; // { "YYYY-MM-DD": { k: dayKey } } (with: otherDate only whe
 const baseSched = date => SCHEDULE[dowOf(date)];
 const schedFor = date => (OVERRIDES[date] && DAYS[OVERRIDES[date].k] ? OVERRIDES[date].k : baseSched(date));
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
+const WATER_ML = 3000; // daily water goal
 const DAY_EMO = { UA: "🔺", UB: "🔺", LA: "🔻", LB: "🔻", WALK: "🚶‍♂️", REFEED: "😴" };
 // what "reset" gives each untrained day: its planned workout if still free, else what's left of the week
 const resetPlan = (dates, locked) => { const lk = new Set(locked), free = dates.filter(x => !lk.has(x));
