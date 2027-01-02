@@ -184,7 +184,7 @@ function App() {
   const nWeeks = Math.max(1, Math.round((diffDays(wk0, phaseEnd) + 1) / 7));
   const ph0 = phaseId === "cut" ? { ...PHASES.cut, weeks: nWeeks }
     : phaseId === "ramadan" ? { ...PHASES.ramadan, weeks: nWeeks }
-    : phaseId === "minicut" ? { ...PHASES.cut, id: "minicut", name: "MINI-CUT", color: "#22d3ee", weeks: nWeeks, deload: [], mult: () => 1, blurb: `Your waist isn't at ${S.waistGoal} cm yet, so the cut continues week by week after Eid. The bulk starts 2 weeks after a Saturday waist of ${S.waistGoal} cm or less.` }
+    : phaseId === "minicut" ? { ...PHASES.cut, id: "minicut", name: "MINI-CUT", color: "#22d3ee", weeks: nWeeks, deload: [], mult: () => 1, blurb: `Your waist isn't at ${S.waistGoal} cm yet, so the cut continues week by week after Eid. The bulk starts 4 weeks after a Saturday waist of ${S.waistGoal} cm or less.` }
     : phaseId === "bridge" ? { ...PHASES.bridge, weeks: S.bridgeWeeks, kcalBase: maint, kcalFri: maint }
     : { ...PHASES.bulk, weeks: S.bulkWeeks, kcalBase: maint + 275, kcalFri: maint + 475 };
   const ph = { ...ph0, deload: ((S.deload || {})[phaseId]) || ph0.deload }; // deload weeks editable in Phase controls
@@ -309,6 +309,7 @@ function App() {
   const setRefeed = date => apply(d => { let n = d; weekDates(date).forEach(x => { if (dayOf(n, x).refeed) n = setDayField(n, x, "refeed", undefined); }); return dowOf(date) === S.refeedDow ? n : setDayField(n, date, "refeed", true); });
   const resetRefeed = date => apply(d => { let n = d; weekDates(date).forEach(x => { if (dayOf(n, x).refeed) n = setDayField(n, x, "refeed", undefined); }); return n; });
   // one-day exercise alternative (stored on the day: subs[plannedId] = altId)
+  const setPair = on => apply(d => setDayField(d, logRef.current, "pair", on)); // arms pair on/off for one day
   const setSub = (origId, altId) => apply(d => editDay(d, logRef.current, x => { const subs = { ...(x.subs || {}) }; if (altId) subs[origId] = altId; else delete subs[origId]; return { ...x, subs: Object.keys(subs).length ? subs : undefined }; }));
   const exListFor = (dayKey, date) => { const subs = dayOf(D, date).subs || {}; return exFor(dayKey, phaseId).map(e => subs[e.id] ? { ...e, ...altDef(subs[e.id]), id: subs[e.id], orig: e, start: undefined } : e); };
   const dismissMissed = date => apply(d => setDayField(d, date, "missedOk", true));
@@ -322,10 +323,8 @@ function App() {
     free.forEach(x => { const k = give[x]; n = setSwap(n, x, k === baseSched(x) ? null : { k }); });
     dates.forEach(x => { if (dayOf(n, x).refeed) n = setDayField(n, x, "refeed", undefined); }); return n; });
   // optional comments, exported with your data
-  // how the last set felt: "e" easy · "r" right · "h" grinder — tunes the next target
   const setWarm = (exId, n, si, patch) => apply(d => setWarmSet(d, logRef.current, exId, n, si, patch));
   const setMonthly = (date, patch) => apply(d => { const ex = measurementList(d).find(m => m.date === date); return putMeasurement(d, ex ? ex.id : "m-" + date, ex ? patch : { date, ...patch }); });
-  const setEffort = (exId, v) => apply(d => editDay(d, logRef.current, x => { const m = { ...(x.effort || {}) }; if (v) m[exId] = v; else delete m[exId]; return { ...x, effort: Object.keys(m).length ? m : undefined }; }));
   const setNote = text => apply(d => setDayField(d, logRef.current, "note", text && text.length ? text : undefined));
   const setExNote = (exId, text) => apply(d => editDay(d, logRef.current, x => { const m = { ...(x.exNotes || {}) }; if (text && text.length) m[exId] = text; else delete m[exId]; return { ...x, exNotes: Object.keys(m).length ? m : undefined }; }));
   // 📌 "next time" weight for an exercise; overrides the automatic target until a newer session is logged
@@ -333,7 +332,7 @@ function App() {
   const setPin = (id, w) => apply(d => { const cur = d.settings || {}; const pins = { ...(cur.pins || {}) }; pins[id] = w == null ? { w: null, date: riyadhDateStr() } : { w, date: riyadhDateStr() }; return putSettings(d, { ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}), pins, planV: PLAN_V }); });
   const saveSettings = patch => apply(d => { const cur = d.settings || {}; return putSettings(d, { ...migrateSettings({ ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}) }), ...patch, planV: PLAN_V }); });
 
-  const A = { wasDeload, restPush, pushSt, pushMsg, pushFail, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, setEffort, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, restoreSwaps, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
+  const A = { wasDeload, restPush, pushSt, pushMsg, pushFail, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, setPair, exListFor, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, restoreSwaps, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
     saveSettings,
     syncState, lastSync, user, handleSignOut, tick };
 

@@ -60,6 +60,9 @@ table.t{width:100%;border-collapse:collapse;font-size:12px}table.t td,table.t th
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;letter-spacing:.6px;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--c,var(--acc)) 14%,transparent);color:var(--c,var(--acc));white-space:nowrap;border:none;font-family:inherit;cursor:default}
 button.chip,a.chip{cursor:pointer}
 .lbl{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--dim);margin:14px 2px 0;display:flex;justify-content:space-between;align-items:baseline}
+.setgrid.hot{outline:1.5px solid var(--c);outline-offset:4px;border-radius:12px}.setgrid.hot>span:first-child{color:var(--c)}
+.ptag{font-size:10px;font-weight:700;letter-spacing:1px;color:var(--c);margin-bottom:3px}.rnd{display:flex;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--mu);margin:0 2px 8px}
+.pair .setgrid+.setgrid{margin-top:12px}.ptabs{display:flex;align-items:center;gap:6px;margin:14px 0 10px}.ptabs button{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:var(--mu)}.ptabs button.on{border-color:var(--c);color:var(--c)}.ptabs a{margin-left:auto;font-size:12px;color:var(--mu);cursor:pointer;padding:6px 2px}
 .water{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px}.water .wt{flex:1;min-width:0}.water .tt{justify-content:flex-start}
 .water .wv{display:flex;align-items:baseline;gap:4px}.water .wv .num-input.bare{width:52px;flex:none}.water small{font-size:12px;color:var(--dim)}
 .water .wbox{position:relative;width:96px}.water .wbox .num-input{width:100%;box-sizing:border-box;padding-right:30px}.water .wbox span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--dim);pointer-events:none}
@@ -85,7 +88,7 @@ button.chip,a.chip{cursor:pointer}
 .exc{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .exh{display:flex;align-items:center;gap:12px;padding:13px 14px;cursor:pointer}
 .exn{font-weight:600;font-size:14px}.ext{font-size:12px;margin-top:3px;font-weight:600}
-.dots{margin-left:auto;display:flex;gap:4px;flex-shrink:0}.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.dots i.f{background:var(--ok)}
+.dots{margin-left:auto;display:flex;gap:4px;flex-shrink:0}.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.dots i.f{background:var(--ok)}.dots i.bad{background:var(--bad)}.tile.bad:not(:focus-within){border-color:var(--bad)}.tile.bad:not(:focus-within) .tt::after{content:"! check";color:var(--bad);font-weight:700}
 .exb{padding:0 14px 14px}
 .mini{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px;font-size:12px}.mini a{color:var(--mu);cursor:pointer}.mini a.on{color:var(--acc)}
 .sub{background:var(--card2);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:12px;line-height:1.6}
@@ -109,10 +112,6 @@ button.chip,a.chip{cursor:pointer}
 .rest.done{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card2))}
 .rest b{font-size:20px;min-width:52px}.rest .rn{font-size:11px;color:var(--mu);max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rest button{all:unset;cursor:pointer;font-size:12px;font-weight:700;color:var(--mu);padding:6px 9px;border-radius:99px;background:var(--card)}
-.eff{display:flex;gap:6px;margin:4px 0 10px;align-items:center}.eff span{font-size:11px;color:var(--dim);margin-right:2px}
-.eff button{all:unset;cursor:pointer;flex:1;text-align:center;font-size:12px;font-weight:600;padding:7px 0;border-radius:10px;border:1px solid var(--line);color:var(--mu)}
-.eff button small{display:block;font-size:9px;font-weight:500;color:var(--dim);margin-top:1px}.eff button.on small{color:inherit;opacity:.8}
-.eff button.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
 .chk.sm{width:34px;height:34px;font-size:15px;justify-self:center}.setgrid.warm .num-input{opacity:.85}
 .banner{border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--lo) 10%,var(--card));border:1px solid color-mix(in srgb,var(--lo) 40%,transparent)}
 .seg2{display:flex;gap:4px;background:var(--card2);border-radius:10px;padding:3px}
@@ -211,9 +210,9 @@ function LineChart({ series, xmin, xmax, ymin, ymax, height, xlabels, unit }) {
 // Title case for section names written in CAPS ("WEIGHT LOG" → "Weight log")
 const tc = t => (typeof t === "string" && t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t);
 const Lbl = ({ children, right }) => <div className="lbl"><span>{children}</span>{right != null && <b>{right}</b>}</div>;
-function Tile({ label, value, unit, sub, subColor, ok, children, style, onClick, bar }) {
+function Tile({ label, value, unit, sub, subColor, ok, children, style, onClick, bar, bad }) {
   return (
-    <div className={"tile" + (ok ? " ok" : "") + (bar != null ? " wb" : "")} style={style} onClick={onClick}>
+    <div className={"tile" + (bad ? " bad" : ok ? " ok" : "") + (bar != null ? " wb" : "")} style={style} onClick={onClick}>
       <div className="tt">{label}</div>
       {children || <div className="tv">{value}{unit && <small> {unit}</small>}</div>}
       {sub && <div className="ts" style={{ color: subColor }}>{sub}</div>}
@@ -250,10 +249,19 @@ const restSeconds = txt => { const n = String(txt || "").match(/\d+(\.\d+)?/g); 
 // Counts only what is still to do, so with nothing ticked it is the whole session.
 const ONE_SIDE = ["cable_woodchop", "pallof_press"];
 const setSeconds = ex => { const n = (String(ex.r).match(/\d+/g) || [10]).map(Number); const v = (n[0] + (n[1] || n[0])) / 2; return (/sec/.test(ex.r) ? v : v * 3.5) * (ONE_SIDE.includes(ex.id) ? 2 : 1); };
-const gymSeconds = (list, setsFor, doneOf = () => 0, warmOf = () => 0) => {
+const gymSeconds = (list, setsFor, doneOf = () => 0, warmOf = () => 0, pairI = -1) => {
   const begun = list.some(ex => doneOf(ex) > 0); const warming = list.some(ex => warmOf(ex) > 0);
   let t = begun || warming ? 0 : 300, first = !begun;
-  list.forEach(ex => {
+  list.forEach((ex, i) => {
+    if (pairI >= 0 && i === pairI + 1) return;
+    if (i === pairI) { // both exercises of a pair, set by set
+      const two = [ex, list[i + 1]], dn = two.map(e => Math.min(doneOf(e), setsFor(e))), rest = restSeconds(two[1].rest); let started = dn[0] + dn[1] > 0;
+      two.forEach((e, k) => { if (!dn[k]) t += 60; });
+      for (let r = 0; r < Math.max(...two.map(setsFor)); r++) two.forEach((e, k) => {
+        if (r >= setsFor(e) || r < dn[k]) return;
+        t += setSeconds(e) + (!started ? (first ? 0 : rest) : k === 1 && r < setsFor(two[0]) ? PAIR_GAP : rest); started = true; first = false; });
+      return;
+    }
     const d = Math.min(doneOf(ex), setsFor(ex)), left = setsFor(ex) - d; if (!left) return;
     const rest = restSeconds(ex.rest); t += left * setSeconds(ex) + (d ? left : left - 1) * rest;
     if (!d) { const w = Math.max(0, (ex.wu || 0) - warmOf(ex)); t += 60 + (w ? w * 25 + (w - 1) * 45 + 90 : 0) + (first ? 0 : ex.wu ? 60 : rest); }

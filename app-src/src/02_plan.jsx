@@ -1,18 +1,23 @@
 // ---------- phase config ----------
 const PLAN_V = 3; // bump to reset stored phase settings to the defaults below
 // Phase timeline (all by date): CUT (start, cutWeeks) → MAINTAIN (bridgeWeeks) → BULK (bulkWeeks)
-const DEFAULT_SETTINGS = { planV: PLAN_V, cutWeeks: 13, bridgeWeeks: 2, bulkWeeks: 16, start: "2026-11-03", startWeight: 88.2, goalWeight: 77, waistBase: 100, waistGoal: 88, refeedDow: 5, bedtime: "06:00", ramadanStart: "2027-02-08", ramadanEnd: "2027-03-08" };
+const DEFAULT_SETTINGS = { planV: PLAN_V, cutWeeks: 13, goalBy: "2027-03-24", bridgeWeeks: 4, bulkWeeks: 16, start: "2026-11-03", startWeight: 88.2, goalWeight: 77, waistBase: 100, waistGoal: 88, refeedDow: 5, bedtime: "06:00", ramadanStart: "2027-02-08", ramadanEnd: "2027-03-08" };
 // one-off upgrade of saved settings (Dec 2026 review): goal 77 kg / waist 88 cm, cut deloads weeks 6 + 11
-const migrateSettings = s => ((s.rev || 0) >= 4 ? s : { ...s, rev: 4, goalWeight: 77, waistGoal: 88, deload: { ...(s.deload || {}), cut: [6, 11] } }); // refeedDow: default refeed day (0=Sun … 6=Sat)
+const migrateSettings = s0 => {
+  let s = s0;
+  if ((s.rev || 0) < 4) s = { ...s, rev: 4, goalWeight: 77, waistGoal: 88, deload: { ...(s.deload || {}), cut: [6, 11] } };
+  if (s.rev < 5) s = { ...s, rev: 5, goalBy: "2027-03-24", bridgeWeeks: 4 }; // Jan 2027 review: 77 kg by 24 Mar, 4 weeks at maintenance
+  return s;
+}; // refeedDow: default higher-calorie day (0=Sun … 6=Sat)
 
 const PHASES = {
   cut: {
     id: "cut", name: "CUT", color: "#2dd4bf", weeks: 14, deload: [6, 11],
-    kcalBase: 1850, kcalFri: 2250, protein: 170, fat: 60, fiber: 30, steps: 10000, stepsMin: 10000,
+    kcalBase: 1850, kcalFri: 2250, protein: 170, fat: 60, fiber: 30, steps: 10000, stepsMin: 8000,
     rate: { lo: -1.0, hi: -0.5, ideal: "-0.5 to -0.8" },
     mult: w => (w === 1 ? 0.9 : 1),
-    cardio: w => (w <= 2 ? { park: 50, lift: 20, tag: "Build-up" } : { park: 30, lift: 30, tag: "Full" }),
-    blurb: "Main fat-loss phase until Ramadan. 1,850 kcal, 170 g protein, 10k steps, 4 lifts. Goal for the whole cut (incl. Ramadan): 77 kg and a waist ≤ 88 cm by Eid.",
+    cardio: w => (w <= 2 ? { park: 50, lift: 20, tag: "Build-up" } : { park: 30, lift: 20, tag: "Full" }),
+    blurb: "Main fat-loss phase until Ramadan. 1,850 kcal, 170 g protein, 10k steps, 4 lifts. Goal for the whole cut (incl. Ramadan): waist ≤ 88 cm, and 77 kg around 24 March.",
   },
   ramadan: {
     id: "ramadan", name: "RAMADAN", color: "#a3e635", weeks: 4, deload: [1],
@@ -28,7 +33,7 @@ const PHASES = {
     rate: { lo: -0.3, hi: 0.3, ideal: "±0.3 (hold steady)" },
     mult: () => 1,
     cardio: () => ({ park: 45, lift: 20, tag: "Maintain" }),
-    blurb: "2 weeks at maintenance between cut and bulk. Expect +0.5–1 kg of water/glycogen in week 1 — that's not fat. No refeed day needed.",
+    blurb: "4 weeks at maintenance between cut and bulk. Expect +0.5–1 kg of water/glycogen in week 1 — that's not fat. No refeed day needed.",
   },
   bulk: {
     id: "bulk", name: "BULK", color: "#fb923c", weeks: 16, deload: [5, 10, 15],
@@ -46,12 +51,11 @@ const DAYS = {
     ex: [
       { id: "bench", wu: 3, n: "Barbell Bench Press", bar: 20, s: 4, r: "6–8", rest: "3 min", tip: "Log plates only (the app adds a +20 kg bar note). Full range: touch your chest every rep, 3 min rest. Retract shoulder blades, feet planted, 3-second controlled descent." },
       { id: "pulldown", wu: 1, n: "Weighted Pull-ups / Lat Pulldown", s: 4, r: "8–10", rest: "2–3 min", tip: "Use a weight that lets you get a full stretch overhead and pull to the upper chest Full stretch at the bottom, drive elbows to hips." },
-      { id: "db_shoulder_press", wu: 1, db: true, n: "Seated DB Shoulder Press", s: 3, r: "8–10", rest: "2 min", tip: "Own 3 × 10 before going up. Do it fresh. Don't flare elbows too wide." },
+      { id: "db_shoulder_press", wu: 1, db: true, n: "Seated DB Shoulder Press", s: 3, r: "8–10", rest: "2.5 min", tip: "Own 3 × 10 before going up. Do it fresh. Don't flare elbows too wide." },
       { id: "cable_row_close", n: "Cable Row (close grip, V-handle)", s: 3, r: "10–12", rest: "2 min", start: "55–60", tip: "Sit tall, chest up. Start each rep by pulling the shoulder blades back, then drive the elbows to your back pockets. Pause 1 sec, slow return to a full stretch. Don't lean back to move the weight." },
       { id: "lateral_raise", n: "Cable Lateral Raise", s: 4, r: "12–15", rest: "90s", tip: "Lead with the elbow, slight bend. Side delts drive width." },
       { id: "ez_curl", n: "Barbell or EZ Curl", s: 3, r: "10–12", rest: "90s", tip: "No splitting sets. Elbows pinned to your sides, no swinging. Lower slowly, squeeze at the top." },
       { id: "rope_pushdown", n: "Tricep Rope Pushdown", s: 3, r: "10–15", rest: "90s", start: "10–12.5", tip: "Elbows pinned to your sides, lean slightly forward. Push down and spread the rope at the bottom, slow return until the forearms pass 90°. Second triceps day; Upper B's overhead extension covers the long head." },
-      { id: "pec_deck", n: "Pec Deck / Machine Fly", s: 3, r: "12–15", rest: "90s", only: "bulk", tip: "Bulk only: third chest exercise. Big stretch at the open position, squeeze 1 sec at the close. Elbows slightly bent and fixed." },
     ] },
   LA: { name: "Lower A", short: "LOW·A", kind: "lift", color: "#fbbf24", icon: "▼", focus: "Quads — machine squat day (back-friendly)",
     ex: [
@@ -66,6 +70,7 @@ const DAYS = {
     ex: [
       { id: "incline_db_press", wu: 2, db: true, n: "Incline DB Press", s: 4, r: "8–12", rest: "2 min", tip: "30–45° incline, squeeze at the top." },
       { id: "chest_supported_row", wu: 1, n: "Chest-Supported Row", s: 3, r: "10–12", rest: "2 min", tip: "Focus on feel. Neutral (inner) handles. Chest pinned to the pad all set. Start by squeezing the shoulder blades back, then drive the elbows past your ribs; 1 sec squeeze, slow 3-sec return to a full stretch. Log plates on both sides added." },
+      { id: "pec_deck", n: "Pec Deck / Machine Fly", s: 3, r: "12–15", rest: "90s", tip: "Big stretch at the open position, squeeze 1 sec at the close. Elbows slightly bent and fixed." },
       { id: "lateral_raise", n: "Cable Lateral Raise", s: 4, r: "12–15", rest: "90s", tip: "Lead with the elbow, slight bend, stop at shoulder height. Second weekly hit for side delts = shoulder width." },
       { id: "rear_delt_fly", n: "Rear Delt Machine Fly", s: 3, r: "15–20", rest: "90s", tip: "Lead with the elbows. The machine keeps your form consistent." },
       { id: "preacher_curl", n: "Machine Preacher Curl", s: 3, r: "10–12", rest: "90s", tip: "Armpits snug on the pad. Full stretch at the bottom (don't bounce), squeeze at the top. Replaces the incline curl, which hurt — easier on the front of the shoulder." },
@@ -73,13 +78,12 @@ const DAYS = {
     ] },
   LB: { name: "Lower B", short: "LOW·B", kind: "lift", color: "#f59e0b", icon: "▼", focus: "Hamstrings, glutes + quad finisher",
     ex: [
-      { id: "leg_curl", wu: 2, n: "Seated Leg Curl", s: 4, r: "10–12", rest: "2 min", tip: "Seated, not lying: in research seated curls grew the hamstrings more (+14% vs +9%). Lean slightly forward, full stretch, slow 3-sec lowering. Lying curl is the backup if the machine is busy." },
-      { id: "leg_press_high", wu: 1, n: "Leg Press (feet high & wide)", s: 3, r: "12–15", rest: "2 min", tip: "Feet high and a bit wider on the platform, toes slightly out — shifts the work to glutes and hamstrings. Stop the depth before your lower back lifts off the pad." },
+      { id: "leg_curl", wu: 1, n: "Seated Leg Curl", s: 4, r: "10–12", rest: "2 min", tip: "Seated, not lying: in research seated curls grew the hamstrings more (+14% vs +9%). Lean slightly forward, full stretch, slow 3-sec lowering. Lying curl is the backup if the machine is busy." },
+      { id: "leg_press_high", wu: 2, n: "Leg Press (feet high & wide)", s: 3, r: "12–15", rest: "2 min", tip: "Feet high and a bit wider on the platform, toes slightly out — shifts the work to glutes and hamstrings. Stop the depth before your lower back lifts off the pad." },
       { id: "calf_leg_press", n: "Calf Press on Leg Press", s: 4, r: "15–20", rest: "90s", start: "80–100", tip: "Legs straight (knees soft): straight-leg calf work grew the calves far more than seated in research. Do it right after the leg press — same machine. Balls of the feet on the bottom edge, 2-sec stretch at the bottom, full squeeze." },
       { id: "leg_extension", n: "Leg Extension", s: 3, r: "12–15", rest: "90s", start: "light — find 15 comfortable reps", tip: "Grows the rectus femoris (front-centre quad) that squats and leg presses miss. Lean back a little, knees in line with the pivot. 1-sec squeeze at the top, slow lowering. Stop if the knee hurts." },
-      { id: "back_extension", n: "45° Back Extension", s: 3, r: "12–15", rest: "90s", bw: true, tip: "Pad just below your hip bones. Hinge at the hips, chin tucked, squeeze the glutes to come up to a straight line — no arching past it. Bodyweight first; hold a plate only when 3 × 15 is easy." },
+      { id: "back_extension", n: "45° Back Extension", s: 3, r: "12–15", rest: "90s", bw: true, load: 5, tip: "Pad just below your hip bones. Hinge at the hips, chin tucked, squeeze the glutes to come up to a straight line — no arching past it. Once all 3 sets reach 15, hold a 5 kg plate at your chest and log it." },
       { id: "cable_crunch", n: "Cable Crunch", s: 3, r: "10–15", rest: "60s", tip: "Kneel facing the cable, rope by your head. Curl your ribs down toward your hips — round the spine, don't just bend at the hips. Hold 1 sec squeezed, return slowly to a full stretch. Hips stay still." },
-      { id: "cable_woodchop", n: "Cable Woodchop (high to low)", s: 3, r: "10–12", rest: "60s", tip: "Cable set high, stand side-on. Pull diagonally across the body down to the opposite hip, rotating through the torso with arms fairly straight; pivot the back foot. Slow return. Do both sides per set — log the stack weight and reps per side." },
     ] },
   WALK: { name: "Walk Day", short: "WALK", kind: "walk", color: "#34d399", icon: "◉", focus: "Park walk + recovery. No lifting.", ex: [] },
   REFEED: { name: "Rest Day", short: "REST", kind: "walk", color: "#fb7185", icon: "◉", focus: "No workout. Full rest — steps only.", ex: [] }, // key kept as REFEED for saved data
@@ -93,6 +97,13 @@ let OVERRIDES = {}; // { "YYYY-MM-DD": { k: dayKey } } (with: otherDate only whe
 const baseSched = date => SCHEDULE[dowOf(date)];
 const schedFor = date => (OVERRIDES[date] && DAYS[OVERRIDES[date].k] ? OVERRIDES[date].k : baseSched(date));
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
+// biceps + triceps done back to back (30 s between, normal rest after the round). on: paired unless split that day
+const PAIRS = { UA: { ids: ["ez_curl", "rope_pushdown"], on: true }, UB: { ids: ["preacher_curl", "overhead_tricep_ext"], on: false } };
+const PAIR_GAP = 30, PAIR_TAG = ["Curl", "Triceps"];
+const PAIR_SHORT = { ez_curl: "EZ Curl", rope_pushdown: "Rope Pushdown", preacher_curl: "Preacher Curl", overhead_tricep_ext: "Overhead Triceps" };
+// index of the pair's first exercise in the day's list (-1: none) · force: ignore whether it is switched on
+const pairAt = (dayKey, list, day, force) => { const p = PAIRS[dayKey]; if (!p || !(force || (day && day.pair != null ? day.pair : p.on))) return -1;
+  const id = e => (e ? (e.orig || e).id : null); const i = list.findIndex(e => id(e) === p.ids[0]); return i >= 0 && id(list[i + 1]) === p.ids[1] ? i : -1; };
 const WATER_ML = 3000; // daily water goal
 const DAY_EMO = { UA: "🔺", UB: "🔺", LA: "🔻", LB: "🔻", WALK: "🚶‍♂️", REFEED: "😴" };
 // what "reset" gives each untrained day: its planned workout if still free, else what's left of the week
@@ -125,6 +136,7 @@ const MEASURES = [
 const V5_DAY_EX = { UA: ["bench", "pulldown", "db_shoulder_press", "cable_row_wide", "lateral_raise", "ez_curl"], LA: ["squat", "leg_press", "leg_curl", "calf_standing", "ab_wheel"],
   UB: ["incline_db_press", "chest_supported_row", "lateral_raise", "rear_delt_fly", "incline_curl", "overhead_tricep_ext"], LB: ["rdl", "hip_thrust", "hack_goblet_squat", "calf_seated", "plank"] };
 const RETIRED_EX = [
+  { id: "cable_woodchop", n: "Cable Woodchop (high to low)" },
   { id: "lying_leg_curl", n: "Lying Leg Curl" }, { id: "calf_seated", n: "Seated Calf Raise" },
   { id: "face_pull", n: "Face Pulls" }, { id: "hammer_curl", n: "Hammer Curl" }, { id: "arnold_press", n: "Arnold Press" },
   { id: "db_flat_press", n: "DB Flat Press" }, { id: "leg_extension", n: "Leg Extension" }, { id: "walking_lunge", n: "Walking Lunges" },
@@ -208,7 +220,6 @@ const ALTS = {
   calf_leg_press: [["calf_standing", 1], ["smith_calf_raise", 0.5]],
   cable_crunch: [["machine_crunch", 1.6], ["hanging_knee_raise", null]],
   hanging_knee_raise: [["captains_chair_raise", null], ["reverse_crunch", null], ["hanging_leg_raise", null]],
-  cable_woodchop: [["pallof_press", 1], ["rotary_torso", null]],
 };
 // the exercise definition used for an alternative (planned sets/reps/rest are kept)
 const altDef = id => {

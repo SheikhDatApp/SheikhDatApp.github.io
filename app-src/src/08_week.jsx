@@ -22,7 +22,7 @@ function coachVerdict(A) {
   }
   if (ph.id === "cut" || ph.id === "minicut") {
     if (rate <= -1.0) return { c: "var(--lo)", t: `Losing fast: ${r} kg/wk`, b: "Faster than ~1 kg/week risks muscle. Add 150 kcal a day and make sure protein is 170 g." };
-    if (rate <= -0.5) return { c: "var(--ok)", t: `On track: ${r} kg/wk`, b: "Right in the zone (−0.5 to −1.0). 77 kg and a waist ≤ 88 cm by Eid needs about −0.6. Change nothing." };
+    if (rate <= -0.5) return { c: "var(--ok)", t: `On track: ${r} kg/wk`, b: "Right in the zone (−0.5 to −1.0). Waist ≤ 88 cm is the goal that matters; 77 kg follows around 24 March. Change nothing." };
     if (rate <= -0.15) return { c: "var(--lo)", t: `Slightly slow: ${r} kg/wk`, b: "Fix order: (1) add 10–15 min to each park walk, (2) only then drop to 1,750 kcal on Sat–Thu." };
     return { c: "var(--bad)", t: `Stalled: ${r} kg/wk`, b: "Two weeks flat. Check the waist first — if it's also flat, go to 1,750 kcal on Sat–Thu AND add 15 min to each park walk. Re-check in 14 days." };
   }
@@ -139,7 +139,7 @@ function weekText(A, wk, from, to) {
   const n = v => (v == null ? "—" : Math.round(v).toLocaleString());
   const out = [];
   out.push(`RECOMP · ${ph.name} week ${wk} · ${fmtD(from)}–${fmtD(to)}${(ph.deload || []).includes(wk) ? " · DELOAD" : ""}`);
-  out.push(`Targets: ${ph.kcalBase.toLocaleString()} kcal (cheat day ${ph.kcalFri.toLocaleString()}) · ${ph.protein} g protein · ${ph.steps / 1000}k steps · 7 h+ sleep · goal ${S.goalWeight} kg / waist ≤ ${S.waistGoal}`);
+  out.push(`Targets: ${ph.kcalBase.toLocaleString()} kcal (higher day ${ph.kcalFri.toLocaleString()}) · ${ph.protein} g protein · ${ph.steps / 1000}k steps · 7 h+ sleep · goal ${S.goalWeight} kg / waist ≤ ${S.waistGoal}`);
   const wa = weightAvgIn(D, from, to), sl = dailyAvg(D, "sleep", from, to);
   out.push(`Week: avg weight ${wa ? wa.toFixed(1) : "—"} · avg kcal ${n(dailyAvg(D, "kcal", from, to))} · avg protein ${n(dailyAvg(D, "protein", from, to))} · avg steps ${n(dailyAvg(D, "steps", from, to))} · avg sleep ${sl ? sl.toFixed(1) + " h" : "—"} · lifts ${sessionsIn(D, from, to)}/4 · walking ${Math.round(walkMinIn(D, from, to))} min`);
   days.forEach(d => {
@@ -148,7 +148,7 @@ function weekText(A, wk, from, to) {
     if (x.weight != null) bits.push(x.weight + " kg"); if (x.kcal != null) bits.push(x.kcal.toLocaleString() + " kcal"); if (x.protein != null) bits.push("P " + x.protein);
     if (x.steps != null) bits.push(x.steps.toLocaleString() + " steps"); if (x.water) bits.push("water " + litres(x.water) + " L"); if (x.sleep != null) bits.push("sleep " + x.sleep.toFixed(1) + " h");
     (x.walks || []).forEach(w => bits.push(`${w.type} ${w.min} min${w.speed ? " " + w.speed + " km/h" : ""}${w.incline ? " " + w.incline + "%" : ""}${w.hr ? " HR " + w.hr : ""}`));
-    out.push(`\n${DAY_SHORT[dowOf(d)]} ${fmtD(d)} · ${dd.name}${A.isRefeed(d) ? " · cheat day" : ""}: ${bits.length ? bits.join(" · ") : "nothing logged"}`);
+    out.push(`\n${DAY_SHORT[dowOf(d)]} ${fmtD(d)} · ${dd.name}${A.isRefeed(d) ? " · higher day" : ""}: ${bits.length ? bits.join(" · ") : "nothing logged"}`);
     Object.keys(x.lifts || {}).forEach(id => { const sets = x.lifts[id].filter(setFilled); if (!sets.length) return;
       out.push(`  ${exName(id)}: ${sets.map(s => (s.w != null ? s.w : "BW") + "×" + (s.r != null ? s.r : "?") + (s.done ? "" : "(not ticked)")).join(", ")}${(x.effort || {})[id] ? " · felt " + EFF[x.effort[id]] : ""}`); });
     Object.keys(x.exNotes || {}).forEach(id => out.push(`  note ${exName(id)}: ${x.exNotes[id]}`));

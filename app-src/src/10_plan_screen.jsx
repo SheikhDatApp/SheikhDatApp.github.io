@@ -7,8 +7,8 @@ const clockAt = (bed, d) => { const [hh, mm] = (bed || "06:00").split(":").map(N
 // wake time (setting) → bedtime, with a fixed 8 h of sleep. Older saved "bedtime" is converted.
 const wakeOf = S => S.wake || (S.bedtime ? (() => { const [h, m] = S.bedtime.split(":").map(Number); return String((h + 8) % 24).padStart(2, "0") + ":" + String(m).padStart(2, "0"); })() : "14:00");
 const bedOf = S => { const [h, m] = wakeOf(S).split(":").map(Number); return String((h + 16) % 24).padStart(2, "0") + ":" + String(m).padStart(2, "0"); };
-// planned weight line: start → goal by Eid → hold → +0.3 kg/week in the bulk
-const roadPlan = (S, TL) => [[TL.cutStart, S.startWeight], [TL.eid, S.goalWeight], [TL.bulkStart, S.goalWeight], [TL.bulkEnd, S.goalWeight + S.bulkWeeks * 0.3]];
+// planned weight line: start → goal date → hold → +0.3 kg/week in the bulk
+const roadPlan = (S, TL) => [[TL.cutStart, S.startWeight], [S.goalBy < TL.bulkStart ? S.goalBy : TL.eid, S.goalWeight], [TL.bulkStart, S.goalWeight], [TL.bulkEnd, S.goalWeight + S.bulkWeeks * 0.3]];
 const planAt = (plan, d) => {
   if (d <= plan[0][0]) return plan[0][1];
   for (let i = 1; i < plan.length; i++) if (d <= plan[i][0]) { const [a, va] = plan[i - 1], [b, vb] = plan[i]; return va + (vb - va) * (diffDays(a, d) / (diffDays(a, b) || 1)); }
@@ -83,12 +83,12 @@ function PlanScreen() {
   const mealRows = meals.map(([n, p, c, mp, mc, mf, ex]) => mp != null ? { n, kcal: p, P: mp, C: mc, F: mf, ex } : { n, kcal: Math.round(k * p / 100), P: Math.round(prot * p / 100), C: Math.round(carb * p / 100), F: Math.round(fat * p / 100), ex: "" });
   const carbD = mealRows.every(m => m.C != null) && meals[0][3] != null ? mealRows.reduce((t, m) => t + m.C, 0) : carb; // match the meal table when meals have grams
   const pctP = Math.round(prot * 4.1 / k * 100), pctC = Math.round(carbD * 4.1 / k * 100);
-  const rules = [["↑", "Progress", "double progression", "Same weight, add reps. Top of the range on every set → up a step, back to the low reps. 2+ sets below → down. Last set Easy → bigger jump."],
-    ["🎯", "Effort", "1–2 reps left", "Compounds stop 1–2 reps before failure, isolation 0–1. Clean reps only."],
+  const rules = [["↑", "Progress", "double progression", "Same weight, add reps. Top of the range on every set → up a step, back to the low reps. 2+ sets below → down. Last set 3+ reps over the top → bigger jump."],
+    ["🎯", "Effort", "beat the goal", "Hit the goal reps on every set, even if it gets hard. On the last set, do as many clean reps as you can. On big lifts, stop when form breaks. Log the real number: extra reps raise your next goal."],
     ["⏱", "Rest", "2–3 min / 90 s", "Heavy lifts 3 min, other compounds 2 min, isolation 90 s, abs 60 s. After an exercise's last set, the timer counts down for the next one."],
     ["🔥", "Warm up", "first exercise / muscle", "5 min easy treadmill, then the 🔥 sets. 45 s between, 90 s before set 1."],
     ["½", "Deload", "week " + (ph.deload.length ? ph.deload.join(" + ") : "—"), "Half the sets, same weights. Take one early if lifts ↓ AND under 6 h sleep most nights."],
-    ["🍕", "Cheat meal", cheat ? DAY_SHORT[S.refeedDow] + " · ≤ 2,500" : "none this phase", "Light, high-protein breakfast and lunch (~850 kcal), then one free meal of 1,000–1,300. Check menu calories; skip soda and dessert. Next day straight back to plan."]];
+    ["🍕", "Higher day", cheat ? DAY_SHORT[S.refeedDow] + " · " + ph.kcalFri.toLocaleString() + " kcal" : "none this phase", "Eat what you like inside the target, mostly extra carbs. Weigh it and log it like any other day. Next day straight back to plan."]];
   const days2 = n => Math.max(0, diffDays(today, n));
 
   return (
@@ -130,7 +130,7 @@ function PlanScreen() {
         </div>
         <div className="tile" style={{ padding: 16 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontSize: 15 }}>Walking</b><span className="dim" style={{ fontSize: 11 }}>~{Math.round(cp.park * 2 + cp.lift * 4)} min / week</span></div>
-          <div className="cdn" style={{ gridTemplateColumns: "1fr 1fr" }}><div><b>{cp.park}</b><span>park ×2 · 5–5.5 km/h · HR ≤ 135</span></div><div><b>{cp.lift}</b><span>after lifts ×4 · 5.5–6 km/h · 2–3%</span></div></div>
+          <div className="cdn" style={{ gridTemplateColumns: "1fr 1fr" }}><div><b>{cp.park}</b><span>park ×2 · 5–5.5 km/h · HR ≤ 135</span></div><div><b>{cp.lift}</b><span>after lifts ×4 · 5.5 km/h · 1–2%</span></div></div>
         </div>
       </>}
 
@@ -142,10 +142,10 @@ function PlanScreen() {
             const lanes = ram
               ? [["🍽", "Eating", "#fbbf24", [[0, 16, "iftar → suhoor", "#fbbf24"]], null, "suhoor"],
                  ["🏋️", "Gym", "#a78bfa", [[0, 15, "1–2 h after iftar", "#a78bfa"], [15, 16, "", "#a78bfa22"]], 15],
-                 ["☕", "Caffeine", "#fb7185", [[0, 10, "OK", "#fb7185"], [10, 16, "stop", "#fb718522", "var(--rf)"]], 10]]
+                 ["☕", "Caffeine", "#fb7185", [[0, 8, "OK", "#fb7185"], [8, 16, "stop", "#fb718522", "var(--rf)"]], 8]]
               : [["🍽", "Eating", "#fbbf24", [[0, 13, "meals", "#fbbf24"], [13, 16, "light", "#fbbf2433", "var(--lo)"]], 13],
                  ["🏋️", "Gym", "#a78bfa", [[0, 15, "any time", "#a78bfa"], [15, 16, "", "#a78bfa22"]], 15],
-                 ["☕", "Caffeine", "#fb7185", [[0, 10, "OK", "#fb7185"], [10, 16, "stop", "#fb718522", "var(--rf)"]], 10]];
+                 ["☕", "Caffeine", "#fb7185", [[0, 8, "OK", "#fb7185"], [8, 16, "stop", "#fb718522", "var(--rf)"]], 8]];
             return <>
               <div className="lanes">{lanes.map(([ic, n, c, segs, end, alt]) => <React.Fragment key={n}>
                 <div>{ic} {n}</div>
@@ -157,7 +157,7 @@ function PlanScreen() {
           <div className="lrules">
             <div>🍚 <span><b>Eat a meal</b> 1–3 h before the gym · <b>protein</b> within 2 h after</span></div>
             <div>🍽 <span><b>Last big meal</b> 3 h before sleep · after that a shake or yogurt only</span></div>
-            <div>☕ <span><b>Caffeine</b> stops 6 h before sleep</span></div>
+            <div>☕ <span><b>Caffeine</b> stops 8 h before sleep</span></div>
             <div>🏋️ <span><b>Finish training</b> 1 h+ before sleep</span></div>
           </div>
           <div className="mealtiles" style={{ gridTemplateColumns: `repeat(${mealRows.length},1fr)` }}>
@@ -187,16 +187,14 @@ function PlanScreen() {
                 <tr className="tot"><td>Total</td><td>{mealRows.reduce((a, m) => a + m.kcal, 0).toLocaleString()}</td><td>{mealRows.reduce((a, m) => a + m.P, 0)}</td><td>{mealRows.reduce((a, m) => a + m.C, 0)}</td><td>{mealRows.reduce((a, m) => a + m.F, 0)}</td></tr></tbody></table>
           </div>
           {cheat && <div className="tile" style={{ padding: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontSize: 15 }}>🍕 Cheat meal · {DAY_NAMES[S.refeedDow]}</b><span className="dim" style={{ fontSize: 11 }}>~{ph.kcalFri.toLocaleString()} · cap 2,500</span></div>
-            <div className="mu" style={{ fontSize: 12, lineHeight: 1.6, marginTop: 6 }}>Light, high-protein breakfast and lunch (~850 kcal), then one meal of 1,000–1,300. Check menu calories; skip soda and dessert. Next day straight back to plan.</div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontSize: 15 }}>🍕 Higher day · {DAY_NAMES[S.refeedDow]}</b><span className="dim" style={{ fontSize: 11 }}>{ph.kcalFri.toLocaleString()} kcal</span></div>
+            <div className="mu" style={{ fontSize: 12, lineHeight: 1.6, marginTop: 6 }}>Same food you like, weighed and logged. Protein stays {prot} g; the extra goes to carbs. Next day straight back to plan.</div>
           </div>}
         </>}
         {sub === 2 && <div className="tile" style={{ padding: "4px 16px" }}>
-          {[["Whey · Dymatize ISO100", "After the gym, or between meals when food falls short of " + prot + " g.", "#fb923c"],
-            ["Creatine · Thorne · 3–5 g", "Every day, any time. May add 0.5–1 kg of water at first — not fat.", "#2dd4bf"],
-            ["Vitamin D + K2 · Thorne", "With a meal containing fat. Test your level before the bulk to set the dose.", "#fbbf24"],
-            ["Magnesium glycinate (optional)", "30–60 min before bed. Keep it if it helps you sleep.", "#818cf8"],
-            ["ALCAR (optional)", "500 mg before training. Weak evidence — the first to drop.", "#5a6272"]].map(([n, d, c]) =>
+          {[["Creatine · 3–5 g (optional)", "From 16 January, every day, any time. Adds 0.5–1 kg of water at first — not fat. Ask a doctor first if you have a kidney problem.", "#2dd4bf"],
+            ["Vitamin D (only if low)", "Get a blood test before Ramadan; it sets the dose.", "#fbbf24"],
+            ["Whey (optional)", "Only when food falls short of " + prot + " g protein.", "#fb923c"]].map(([n, d, c]) =>
             <div key={n} className="phrow"><span style={{ width: 10, height: 10, borderRadius: 5, background: c, marginTop: 4, flexShrink: 0 }} /><div><b style={{ fontSize: 13 }}>{n}</b><div className="mu" style={{ fontSize: 12, marginTop: 2, lineHeight: 1.5 }}>{d}</div></div></div>)}
         </div>}
       </>}
@@ -241,7 +239,7 @@ function SettingsSheet() {
       <div className="sgrp">
         <Row k="bed" ic="⏰" label="Wake time" value={clockAt(wakeOf(S), 0)} />
         {ed === "bed" && <div className="sed"><input className="field" style={{ margin: 0 }} type="time" value={wakeOf(S)} onChange={e => e.target.value && saveSettings({ wake: e.target.value })} /><div className="snote">Sleep is 8 h before this. Sets your eating, gym and caffeine deadlines.</div></div>}
-        <Row k="cm" ic="🍕" label="Cheat-meal day" value={DAY_NAMES[S.refeedDow]} />
+        <Row k="cm" ic="🍕" label="Higher-calorie day" value={DAY_NAMES[S.refeedDow]} />
         {ed === "cm" && <div className="sed"><select className="sel" style={{ width: "100%" }} value={S.refeedDow} onChange={e => saveSettings({ refeedDow: +e.target.value })}>{WEEK_ORDER.map(dw => <option key={dw} value={dw}>{DAY_NAMES[dw]}</option>)}</select></div>}
         <Row k="dl" ic="½" label={"Deload weeks · " + ph.name.toLowerCase()} value={ph.deload.length ? ph.deload.join(" · ") : "none"} />
         {ed === "dl" && <div className="sed">
@@ -311,7 +309,7 @@ function BulkPlan() {
   const R = ({ a, b }) => <div className="row" style={{ alignItems: "flex-start" }}><span className="mu" style={{ minWidth: 110 }}>{a}</span><b style={{ textAlign: "right", fontWeight: 600 }}>{b}</b></div>;
   return (
     <Sec id="bulkplan" title="Bulk details" color="#fb923c" right={"starts " + fmtD(TL.bulkStart)}>
-      <div className="mu" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 10 }}>After the cut and Ramadan: 2 weeks at maintenance, then a lean bulk at 0.25–0.5% of body weight a week (Iraki et al. 2019).</div>
+      <div className="mu" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 10 }}>After the cut and Ramadan: 4 weeks at maintenance, then a lean bulk at 0.25–0.5% of body weight a week (Iraki et al. 2019).</div>
       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: "#60a5fa", margin: "8px 0 2px" }}>1 · MAINTAIN · {fmtD(TL.bridgeStart)} → {fmtD(TL.bridgeEnd)}</div>
       <R a="Calories" b={`${maint.toLocaleString()} every day (no refeed)`} />
       <R a="Where it comes from" b={m ? "Measured from your last 4 weeks: average intake − weight trend" : "Estimate for now — replaced by your measured maintenance once there are 2+ weeks of weigh-ins and calorie logs"} />
@@ -320,11 +318,11 @@ function BulkPlan() {
       <R a="Walking" b="2 park walks × 45 min + 20 min after lifts · 8–10k steps" />
       <R a="Expect" b="+0.5–1 kg in week 1 (water + glycogen) — not fat" />
       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, color: "#fb923c", margin: "14px 0 2px" }}>2 · LEAN BULK · {fmtD(TL.bulkStart)} → {fmtD(TL.bulkEnd)} ({A.S.bulkWeeks} weeks)</div>
-      <R a="Calories" b={`${(maint + 275).toLocaleString()} (maintenance + ~275) · cheat-meal day ${(maint + 475).toLocaleString()}`} />
-      <R a="Starts when" b={`Waist ≤ ${A.S.waistGoal} cm on a Saturday, then 2 weeks at maintenance`} />
+      <R a="Calories" b={`${(maint + 275).toLocaleString()} (maintenance + ~275) · higher day ${(maint + 475).toLocaleString()}`} />
+      <R a="Starts when" b={`Waist ≤ ${A.S.waistGoal} cm on a Saturday, then 4 weeks at maintenance`} />
       <R a="Rate" b="+0.25–0.35 kg / week → about +4–5.5 kg over 16 weeks" />
       <R a="Protein · fat" b="170 g (~2 g/kg) · 75 g" />
-      <R a="Training" b="Same 4 days + Pec Deck (Upper A) → chest ~11 sets/week. Later: shrugs, hammer curls, hip adduction/abduction" />
+      <R a="Training" b="Same 4 days, chest ~11 sets/week. Later: shrugs, hammer curls, hip adduction/abduction" />
       <R a="Deloads" b="Weeks 5, 10, 15 (half sets, normal weights)" />
       <R a="Walking" b="2 × 40 min park walks · 7–8k steps (heart health, appetite control)" />
       <R a="Waist rule" b="Waist up > 2 cm while weight rises fast → drop 150 kcal" />
