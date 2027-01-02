@@ -57,6 +57,10 @@ const fmtD = s => {
   return d.getUTCDate() + " " + MON[d.getUTCMonth()];
 };
 const fmtDL = s => DAY_SHORT[dowOf(s)] + " " + fmtD(s);
+const APP_VERSION = {
+  n: 31,
+  date: "2 Jan 2027"
+};
 const PLAN_V = 3;
 const DEFAULT_SETTINGS = {
   planV: PLAN_V,
@@ -539,20 +543,6 @@ const parseReps = r => {
   return [k, k];
 };
 const ytUrl = n => "https://www.youtube.com/results?search_query=" + encodeURIComponent("jeff nippard " + n.replace(/\(.*?\)/g, "").replace(/ or .*/, "").replace("/", " ") + " tutorial");
-const ALL_EX = (() => {
-  const seen = {};
-  const out = [];
-  ["UA", "LA", "UB", "LB"].forEach(k => DAYS[k].ex.forEach(e => {
-    if (!seen[e.n]) {
-      seen[e.n] = 1;
-      out.push({
-        ...e,
-        day: k
-      });
-    }
-  }));
-  return out;
-})();
 const MEASURES = [{
   key: "waist",
   name: "Waist",
@@ -595,12 +585,6 @@ const MEASURES = [{
   base: 38,
   guide: "Middle of the neck, just below the Adam's apple. Snug, not tight, look straight ahead."
 }];
-const V5_DAY_EX = {
-  UA: ["bench", "pulldown", "db_shoulder_press", "cable_row_wide", "lateral_raise", "ez_curl"],
-  LA: ["squat", "leg_press", "leg_curl", "calf_standing", "ab_wheel"],
-  UB: ["incline_db_press", "chest_supported_row", "lateral_raise", "rear_delt_fly", "incline_curl", "overhead_tricep_ext"],
-  LB: ["rdl", "hip_thrust", "hack_goblet_squat", "calf_seated", "plank"]
-};
 const RETIRED_EX = [{
   id: "cable_woodchop",
   n: "Cable Woodchop (high to low)"
@@ -665,12 +649,6 @@ const RETIRED_EX = [{
   id: "incline_curl",
   n: "DB Incline Curl"
 }];
-const EX_ALIASES = {
-  leg_curl: ["Leg Curl (seated or lying)"],
-  cable_row_close: ["Cable Row (close grip)"],
-  chest_supported_row: ["Chest-Supported DB Row"],
-  overhead_tricep_ext: ["Overhead DB Tricep Extension"]
-};
 const ALT_EX = [{
   id: "chest_press_machine",
   n: "Chest Press Machine",
@@ -779,14 +757,6 @@ const ALT_EX = [{
   n: "Reverse Crunch (bench)",
   bw: true,
   tip: "Lie on a bench holding behind the head. Roll the hips up off the bench toward the chest, slow lowering."
-}, {
-  id: "rotary_torso",
-  n: "Rotary Torso Machine",
-  tip: "Sit tall, rotate through the torso under control, slow return. Both sides per set."
-}, {
-  id: "pallof_press",
-  n: "Pallof Press (cable)",
-  tip: "Stand side-on to a chest-high cable, press the handle straight out and hold 2–3 sec without letting it twist you. Both sides per set."
 }, {
   id: "hanging_leg_raise",
   n: "Hanging Leg Raise",
@@ -911,18 +881,6 @@ const altDef = id => {
     tip: "Same sets and reps as planned. Controlled reps, full range."
   };
 };
-const COACH_PINS = {
-  date: "2026-12-07",
-  w: {
-    pulldown: 45,
-    cable_row_close: 55,
-    preacher_curl: 12.5,
-    hack_squat: 40,
-    chest_supported_row: 60,
-    overhead_tricep_ext: 10,
-    rear_delt_fly: 15
-  }
-};
 const EXERCISES = (() => {
   const m = {};
   ["UA", "LA", "UB", "LB"].forEach(k => DAYS[k].ex.forEach(e => {
@@ -943,11 +901,6 @@ const EXERCISES = (() => {
   return m;
 })();
 const exName = id => EXERCISES[id] ? EXERCISES[id].n : String(id).replace(/^x:/, "");
-const exIdForName = name => {
-  for (const id in EXERCISES) if (EXERCISES[id].n === name) return id;
-  for (const id in EX_ALIASES) if (EX_ALIASES[id].includes(name)) return id;
-  return "x:" + name;
-};
 const MUSCLE_ORDER = ["Chest", "Back", "Side delts", "Rear delts", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Calves", "Abs"];
 const MUSCLE_MAP = {
   bench: {
@@ -1044,7 +997,6 @@ const num = v => {
   return isNaN(x) ? null : x;
 };
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-const stepFor = w => w < 15 ? 1.25 : 2.5;
 const roundTo = (v, st) => Math.round(v / st) * st;
 const fmtKg = v => (Math.round(v * 100) / 100).toString();
 const walkKcal = (kg, speed, incl, min) => {
@@ -1055,23 +1007,12 @@ const walkKcal = (kg, speed, incl, min) => {
 };
 const SCHEMA_VERSION = 6;
 const LOCAL_KEY = "recomp:data:v6";
-const OLD_LOCAL_KEYS = {
-  weightLogs: "v41:weightLogs",
-  bodyWeight: "v41:bodyWeight",
-  measurements: "v41:measurements",
-  cardioLog: "v41:cardioLog",
-  setsByDay: "v41:setsByDay",
-  daily: "v50:daily",
-  settings: "v50:settings",
-  overrides: "v51:overrides"
-};
 const emptyDoc = () => ({
   schemaVersion: SCHEMA_VERSION,
   days: {},
   measurements: {},
   settings: {}
 });
-const toNum = v => v === "" || v == null ? null : num(v);
 const clean = o => {
   const r = {};
   Object.keys(o).forEach(k => {
@@ -1079,96 +1020,6 @@ const clean = o => {
   });
   return r;
 };
-function migrateV5(p) {
-  const doc = emptyDoc();
-  const day = d => doc.days[d] = doc.days[d] || {
-    _t: 0
-  };
-  const bw = {};
-  (p.bodyWeight || []).forEach(b => {
-    const k = toNum(b.kg);
-    if (k && b.date) (bw[b.date] = bw[b.date] || []).push(k);
-  });
-  Object.keys(bw).forEach(d => {
-    day(d).weight = Math.round(avg(bw[d]) * 100) / 100;
-  });
-  Object.keys(p.daily || {}).forEach(d => {
-    const x = p.daily[d] || {};
-    ["steps", "kcal", "protein"].forEach(f => {
-      const v = toNum(x[f]);
-      if (v != null) day(d)[f] = v;
-    });
-  });
-  Object.keys(p.weightLogs || {}).forEach(name => {
-    const id = exIdForName(name);
-    (p.weightLogs[name] || []).forEach(en => {
-      const sets = (en.sets || []).map(s => ({
-        w: toNum(s.w),
-        r: toNum(s.r),
-        done: false
-      }));
-      if (!sets.some(s => s.w != null || s.r != null)) return;
-      const D = day(en.date);
-      D.lifts = D.lifts || {};
-      D.lifts[id] = sets;
-    });
-  });
-  Object.keys(p.setsByDay || {}).forEach(d => Object.keys(p.setsByDay[d] || {}).forEach(key => {
-    const [dk, ei, si] = key.split("-");
-    const id = (V5_DAY_EX[dk] || [])[+ei];
-    if (!id) return;
-    const ex = {
-      id
-    };
-    const D = day(d);
-    D.lifts = D.lifts || {};
-    const arr = D.lifts[ex.id] = D.lifts[ex.id] || [];
-    while (arr.length <= +si) arr.push({
-      w: null,
-      r: null,
-      done: false
-    });
-    arr[+si].done = true;
-  }));
-  (p.cardioLog || []).forEach(c => {
-    if (!c.date) return;
-    const D = day(c.date);
-    D.walks = D.walks || [];
-    D.walks.push(clean({
-      type: c.type || "Walk",
-      min: toNum(c.minutes),
-      speed: toNum(c.speed),
-      incline: toNum(c.incline),
-      hr: toNum(c.hr),
-      kcal: toNum(c.kcal)
-    }));
-  });
-  Object.keys(p.overrides || {}).forEach(d => {
-    const o = p.overrides[d];
-    if (o && o.k) day(d).swap = {
-      k: o.k,
-      with: o.with
-    };
-  });
-  (p.measurements || []).forEach((m, i) => {
-    const id = "m-" + m.date + "-" + i;
-    const r = {
-      date: m.date,
-      _t: 0
-    };
-    MEASURES.forEach(ms => {
-      const v = toNum(m[ms.key]);
-      if (v != null) r[ms.key] = v;
-    });
-    doc.measurements[id] = r;
-  });
-  doc.settings = {
-    ...(p.settings || {}),
-    _t: 0
-  };
-  doc.legacy = p;
-  return doc;
-}
 function tidy(doc) {
   const out = {
     ...doc,
@@ -1181,22 +1032,18 @@ function tidy(doc) {
   const D = out.days;
   Object.keys(D).forEach(date => {
     let d = D[date];
-    if (date === "2026-08-26" && d.lifts && d.lifts.pulldown) d = {
-      ...d,
-      lifts: {
-        ...d.lifts,
-        pulldown: d.lifts.pulldown.map(x => x.r === 80 ? {
-          ...x,
-          r: 8
-        } : x)
-      }
-    };
     if (d.swap && (!DAYS[d.swap.k] || d.swap.k === baseSched(date))) {
       d = {
         ...d
       };
       delete d.swap;
     }
+    if (d.swap && d.swap.with && satOf(d.swap.with) === satOf(date)) d = {
+      ...d,
+      swap: {
+        k: d.swap.k
+      }
+    };
     if (date < cutoff) {
       if (d.lifts) {
         const L = {};
@@ -1235,10 +1082,10 @@ function tidy(doc) {
   });
   return out;
 }
-const upgrade = p => tidy(!p ? emptyDoc() : p.schemaVersion === SCHEMA_VERSION ? {
+const upgrade = p => tidy(p && p.days ? {
   ...emptyDoc(),
   ...p
-} : migrateV5(p));
+} : emptyDoc());
 function mergeDocs(local, cloud) {
   const out = emptyDoc();
   const pick = (a, b) => !a ? b : !b ? a : (a._t || 0) > (b._t || 0) ? a : b;
@@ -1256,32 +1103,11 @@ function loadLocal() {
     const v = localStorage.getItem(LOCAL_KEY);
     if (v) return upgrade(JSON.parse(v));
   } catch (e) {}
-  const old = {};
-  let any = false;
-  Object.keys(OLD_LOCAL_KEYS).forEach(k => {
-    try {
-      const v = localStorage.getItem(OLD_LOCAL_KEYS[k]);
-      if (v) {
-        old[k] = JSON.parse(v);
-        any = true;
-      }
-    } catch (e) {}
-  });
-  return any ? migrateV5(old) : emptyDoc();
+  return emptyDoc();
 }
 function saveLocal(doc) {
   try {
     localStorage.setItem(LOCAL_KEY, JSON.stringify(doc));
-  } catch (e) {}
-}
-function clearOldLocal() {
-  Object.values(OLD_LOCAL_KEYS).forEach(k => {
-    try {
-      localStorage.removeItem(k);
-    } catch (e) {}
-  });
-  try {
-    localStorage.removeItem("v50:dirty");
   } catch (e) {}
 }
 const editDay = (doc, date, fn) => {
@@ -1730,7 +1556,6 @@ function App() {
     [id]: !cur
   }));
   const [syncState, setSyncState] = useState("local");
-  const [lastSync, setLastSync] = useState(null);
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState("signin");
@@ -1899,7 +1724,6 @@ function App() {
         if (!he && h && h.updated_at === lw) {
           if (!dirty.current) {
             setSyncState("synced");
-            setLastSync(new Date());
             busy.current = false;
             return;
           }
@@ -1915,7 +1739,6 @@ function App() {
             setLastWrite(u[0].updated_at);
             if (Dref.current === doc) setDirty(false);
             setSyncState("synced");
-            setLastSync(new Date());
             busy.current = false;
             return;
           }
@@ -1930,7 +1753,6 @@ function App() {
       const cloud = upgrade(cloudRaw);
       const merged = mergeDocs(Dref.current, cloud);
       commit(merged);
-      clearOldLocal();
       if (!cloudRaw || JSON.stringify(cloudRaw) !== JSON.stringify(merged)) {
         const {
           data: w,
@@ -1945,7 +1767,6 @@ function App() {
       } else setLastWrite(data ? data.updated_at : null);
       if (Dref.current === merged) setDirty(false);
       setSyncState("synced");
-      setLastSync(new Date());
     } catch (e) {
       setSyncState("error");
     }
@@ -2142,7 +1963,7 @@ function App() {
       w: dl.weight != null,
       k: dl.kcal != null,
       p: dl.protein != null,
-      s: dl.steps != null,
+      s: true,
       z: dl.sleep != null,
       wa: ms.some(m => m.waist != null),
       ar: ms.some(m => m.rarm != null)
@@ -2449,15 +2270,7 @@ function App() {
       exNotes: Object.keys(m).length ? m : undefined
     };
   }));
-  const pinFor = id => {
-    const p = (S.pins || {})[id];
-    if (p) return p;
-    return COACH_PINS.w[id] != null ? {
-      w: COACH_PINS.w[id],
-      date: COACH_PINS.date,
-      coach: true
-    } : null;
-  };
+  const pinFor = id => (S.pins || {})[id] || null;
   const setPin = (id, w) => apply(d => {
     const cur = d.settings || {};
     const pins = {
@@ -2522,7 +2335,6 @@ function App() {
     phaseId,
     resetRefeed,
     isRefeed,
-    refeedOf,
     refeedMoved,
     setRefeed,
     setWaistOn,
@@ -2543,8 +2355,6 @@ function App() {
     logDate,
     editDate,
     setEditDate,
-    view,
-    setView,
     selDate,
     setSelDate,
     openSec,
@@ -2563,12 +2373,7 @@ function App() {
     weekCardioTarget,
     dws,
     latestKg,
-    saveSettings,
-    syncState,
-    lastSync,
-    user,
-    handleSignOut,
-    tick
+    saveSettings
   };
   if (window._sb && !authChecked) return React.createElement("div", {
     className: "gate"
@@ -2804,7 +2609,6 @@ body{font-family:Inter,system-ui,sans-serif;color:var(--tx)}
 .logo{font-family:'Bebas Neue',sans-serif;letter-spacing:3px;font-size:36px;color:var(--acc)}.logo.sm{font-size:22px}
 .top{position:sticky;top:0;z-index:20;background:rgba(10,12,16,.92);backdrop-filter:blur(10px)}
 .topin{max-width:480px;margin:0 auto;padding:14px 16px 8px}
-.phasechip{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);border-radius:999px;padding:2px 10px;font-size:10px;font-weight:700;letter-spacing:.8px;white-space:nowrap}
 .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
 .ghost{background:transparent;border:1px solid var(--line);color:var(--mu);border-radius:8px;padding:3px 9px;font-size:10px;cursor:pointer;font-family:inherit}
 .main{max-width:480px;margin:0 auto;padding:6px 16px 20px;display:flex;flex-direction:column;gap:8px}
@@ -2836,14 +2640,10 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:10px;font-weight:700;letter-spacing:.6px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
 .row:last-child{border-bottom:none}
-.daystrip{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
-.daybtn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:7px 0;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;color:var(--mu);font-family:inherit;position:relative}
-.daybtn .dn{font-size:10px;font-weight:700}.daybtn .dd{font-size:15px;font-weight:700;color:var(--tx)}.daybtn .dk{font-size:8px;font-weight:700;letter-spacing:.3px}
 .setgrid{display:grid;grid-template-columns:34px 1fr 1fr 44px;gap:8px;align-items:center}
 .chk{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:transparent;color:transparent;font-size:18px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
 .chk.on{background:var(--acc);border-color:var(--acc);color:#04201c}
 .bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden}.bar>div{height:100%;border-radius:4px;transition:width .3s}
-.todo{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.todo:last-child{border-bottom:none}
 .tick{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:transparent}
 .tick.on{background:var(--ok);border-color:var(--ok);color:#04201c}
 select.field,select.sel{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit}
@@ -2893,10 +2693,7 @@ button.chip,a.chip{cursor:pointer}
 .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:6px 0 4px;position:sticky;top:58px;z-index:6}
 .seg button{all:unset;text-align:center;padding:9px 0;border-radius:10px;font-size:12px;font-weight:600;color:var(--mu);cursor:pointer}
 .seg button.on{background:var(--card2);color:var(--tx)}
-.dbt.pday{background:var(--card);border:1px solid var(--line)}.dbt.pday.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card))}
 .exrow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.exrow:last-child{border:none}.exrow .mu{font-size:12px;white-space:nowrap}
-.ri{width:30px;height:30px;border-radius:9px;background:var(--card2);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;font-weight:700}
-.mealrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.mealrow:last-child{border:none}
 .phrow{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}.phrow:last-child{border:none}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:40}
 .sheetin{background:var(--card);border-top-left-radius:22px;border-top-right-radius:22px;width:100%;max-width:480px;margin:0 auto;padding:10px 18px 34px;max-height:88vh;overflow:auto}
@@ -2915,7 +2712,6 @@ button.chip,a.chip{cursor:pointer}
 .mrow .tr{position:relative;height:10px;background:var(--card2);border-radius:5px}
 .mrow .zone{position:absolute;top:0;bottom:0;left:50%;width:25%;background:color-mix(in srgb,var(--ok) 16%,transparent);border-left:1px dashed color-mix(in srgb,var(--ok) 50%,transparent);border-right:1px dashed color-mix(in srgb,var(--ok) 50%,transparent)}
 .mrow .fill{position:absolute;top:2px;bottom:2px;left:0;border-radius:4px}.mrow b{text-align:right}
-.cklist{display:flex;flex-direction:column;gap:7px;font-size:11px;flex:1;min-width:0}.cklist div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.cklist i{width:10px;height:10px;border-radius:3px;flex-shrink:0}.cklist span{color:var(--mu)}
 .mealtiles{display:grid;gap:5px;margin-top:12px}.mealtiles div{background:var(--card2);border-radius:10px;padding:8px 2px;text-align:center;font-size:10px;color:var(--mu);cursor:pointer;border:1px solid transparent}
 .mealtiles div.on{border-color:var(--acc)}.mealtiles b{display:block;font-size:14px;color:var(--tx)}.mealtiles span{font-size:15px}.mealtiles small{display:block;font-size:9px;color:var(--dim);margin-top:2px}
 .mtab{width:100%;font-size:12px;border-collapse:collapse}.mtab td{padding:7px 0;text-align:right}.mtab td:first-child{text-align:left}.mtab thead td{font-size:10px;color:var(--dim);padding:2px 0}.mtab .tot td{border-top:1px solid var(--line);font-weight:700}
@@ -3021,48 +2817,6 @@ function Num({
     },
     style: style
   });
-}
-function Stat({
-  label,
-  value,
-  unit,
-  sub,
-  color
-}) {
-  return React.createElement("div", {
-    style: {
-      flex: 1,
-      minWidth: 0,
-      background: "var(--card2)",
-      borderRadius: 12,
-      padding: "10px 12px"
-    }
-  }, React.createElement("div", {
-    className: "dim",
-    style: {
-      fontSize: 10,
-      fontWeight: 700,
-      letterSpacing: .6
-    }
-  }, label), React.createElement("div", {
-    style: {
-      fontSize: 22,
-      fontWeight: 700,
-      color: color || "var(--tx)",
-      lineHeight: 1.2
-    }
-  }, value, React.createElement("span", {
-    className: "mu",
-    style: {
-      fontSize: 11,
-      fontWeight: 500
-    }
-  }, " ", unit)), sub && React.createElement("div", {
-    className: "mu",
-    style: {
-      fontSize: 11
-    }
-  }, sub));
 }
 function Bar({
   pct,
@@ -3294,11 +3048,10 @@ const restSeconds = txt => {
   const v = n.reduce((a, b) => a + +b, 0) / n.length;
   return Math.round(/min/.test(txt) ? v * 60 : v);
 };
-const ONE_SIDE = ["cable_woodchop", "pallof_press"];
 const setSeconds = ex => {
   const n = (String(ex.r).match(/\d+/g) || [10]).map(Number);
   const v = (n[0] + (n[1] || n[0])) / 2;
-  return (/sec/.test(ex.r) ? v : v * 3.5) * (ONE_SIDE.includes(ex.id) ? 2 : 1);
+  return /sec/.test(ex.r) ? v : v * 3.5;
 };
 const gymSeconds = (list, setsFor, doneOf = () => 0, warmOf = () => 0, pairI = -1) => {
   const begun = list.some(ex => doneOf(ex) > 0);
@@ -4063,7 +3816,7 @@ function LiftList({
     const pinActive = pin && pin.w != null && (!last || pin.date >= last.date);
     if (pinActive) prog = {
       w: mult < 1 ? roundTo(pin.w * mult, loadStep(ex, pin.w)) : pin.w,
-      dir: pin.coach ? "coach" : "pin"
+      dir: "pin"
     };
     let altHint = null;
     if (ex.orig && !bw && !(last && last.date >= addDays(today, -56))) {
@@ -4089,7 +3842,7 @@ function LiftList({
     const done = Array.from({
       length: nS
     }).filter((_, si) => (todaySets[si] || {}).done).length;
-    const mark = prog ? prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "coach" || prog.dir === "pin" ? " 📌" : "" : "";
+    const mark = prog ? prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "pin" ? " 📌" : "" : "";
     const tline = bw ? isTime ? ex.r : plate ? `${plate} kg plate × ${repText(goals)}` : `${repText(goals)} reps` : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${repText(goals)}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
     const pn = panel[ex.id];
     const prev = bw ? null : bestBefore(entries, showDate);
@@ -7048,10 +6801,17 @@ function SettingsSheet() {
     className: "sic"
   }, "⬇"), "Download my data", React.createElement("span", {
     className: "sval nochev"
-  }, "JSON"))), A.signOut && React.createElement("div", {
+  }, "JSON"))), React.createElement("div", {
+    className: "dim",
+    style: {
+      textAlign: "center",
+      fontSize: 11,
+      marginTop: 14
+    }
+  }, "Version ", APP_VERSION.n, " · ", APP_VERSION.date), A.signOut && React.createElement("div", {
     className: "sgrp",
     style: {
-      marginTop: 16
+      marginTop: 10
     }
   }, React.createElement("div", {
     className: "srow",

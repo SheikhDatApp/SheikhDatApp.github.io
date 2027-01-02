@@ -30,7 +30,6 @@ function App() {
   const toggleSec = (id, cur) => setOpenSec(p => ({ ...p, [id]: !cur }));
 
   const [syncState, setSyncState] = useState("local");
-  const [lastSync, setLastSync] = useState(null);
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState("signin");
@@ -111,11 +110,11 @@ function App() {
       if (lw) {
         const { data: h, error: he } = await window._sb.from("logs").select("updated_at").eq("user_id", window._SB_ROW_ID).maybeSingle();
         if (!he && h && h.updated_at === lw) {
-          if (!dirty.current) { setSyncState("synced"); setLastSync(new Date()); busy.current = false; return; }
+          if (!dirty.current) { setSyncState("synced"); busy.current = false; return; }
           // write only if the cloud is still exactly our last write (another device can't be overwritten)
           const doc = Dref.current;
           const { data: u, error: ue } = await window._sb.from("logs").update({ payload: doc, updated_at: new Date().toISOString() }).eq("user_id", window._SB_ROW_ID).eq("updated_at", lw).select("updated_at");
-          if (!ue && u && u.length) { setLastWrite(u[0].updated_at); if (Dref.current === doc) setDirty(false); setSyncState("synced"); setLastSync(new Date()); busy.current = false; return; }
+          if (!ue && u && u.length) { setLastWrite(u[0].updated_at); if (Dref.current === doc) setDirty(false); setSyncState("synced"); busy.current = false; return; }
         }
       }
       // Full path (first sync on this phone, or the cloud changed elsewhere): download, merge, upload
@@ -124,14 +123,14 @@ function App() {
       const cloudRaw = data && data.payload;
       const cloud = upgrade(cloudRaw);
       const merged = mergeDocs(Dref.current, cloud);
-      commit(merged); clearOldLocal();
+      commit(merged);
       if (!cloudRaw || JSON.stringify(cloudRaw) !== JSON.stringify(merged)) {
         const { data: w, error: e2 } = await window._sb.from("logs").upsert({ user_id: window._SB_ROW_ID, payload: merged, updated_at: new Date().toISOString() }).select("updated_at");
         if (e2) throw e2;
         setLastWrite(w && w[0] ? w[0].updated_at : null);
       } else setLastWrite(data ? data.updated_at : null);
       if (Dref.current === merged) setDirty(false);
-      setSyncState("synced"); setLastSync(new Date());
+      setSyncState("synced");
     } catch (e) { setSyncState("error"); }
     busy.current = false;
   };
@@ -211,9 +210,9 @@ function App() {
   const [pushSt, setPushSt] = useState("off");
   PUSH.on = pushSt === "on"; PUSH.rest = (S.notif || {}).rest !== false;
   const monthlyDates = []; for (let d = wk0; d <= phaseEnd; d = addDays(d, 28)) if (d >= today) monthlyDates.push(d);
-  // what the server needs to decide reminders (it never downloads your whole log)
+  // what the server needs to decide reminders (it never downloads your whole log) · s: steps are optional, so never reported as missing
   const pushStatusFor = d => { const dl = (D.days || {})[d] || {}, ms = Object.values(D.measurements || {}).filter(m => m && m.date === d);
-    return { w: dl.weight != null, k: dl.kcal != null, p: dl.protein != null, s: dl.steps != null, z: dl.sleep != null, wa: ms.some(m => m.waist != null), ar: ms.some(m => m.rarm != null) }; };
+    return { w: dl.weight != null, k: dl.kcal != null, p: dl.protein != null, s: true, z: dl.sleep != null, wa: ms.some(m => m.waist != null), ar: ms.some(m => m.rarm != null) }; };
   const pushMeta = { monthly: monthlyDates, wake: wakeOf(S), notif: S.notif || {}, status: { [today]: pushStatusFor(today), [addDays(today, -1)]: pushStatusFor(addDays(today, -1)) } };
   const pushMetaKey = JSON.stringify(pushMeta);
   useEffect(() => { swReady(); }, []);
@@ -329,13 +328,12 @@ function App() {
   const setNote = text => apply(d => setDayField(d, logRef.current, "note", text && text.length ? text : undefined));
   const setExNote = (exId, text) => apply(d => editDay(d, logRef.current, x => { const m = { ...(x.exNotes || {}) }; if (text && text.length) m[exId] = text; else delete m[exId]; return { ...x, exNotes: Object.keys(m).length ? m : undefined }; }));
   // 📌 "next time" weight for an exercise; overrides the automatic target until a newer session is logged
-  const pinFor = id => { const p = ((S.pins || {})[id]); if (p) return p; return COACH_PINS.w[id] != null ? { w: COACH_PINS.w[id], date: COACH_PINS.date, coach: true } : null; };
+  const pinFor = id => (S.pins || {})[id] || null;
   const setPin = (id, w) => apply(d => { const cur = d.settings || {}; const pins = { ...(cur.pins || {}) }; pins[id] = w == null ? { w: null, date: riyadhDateStr() } : { w, date: riyadhDateStr() }; return putSettings(d, { ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}), pins, planV: PLAN_V }); });
   const saveSettings = patch => apply(d => { const cur = d.settings || {}; return putSettings(d, { ...migrateSettings({ ...DEFAULT_SETTINGS, ...(cur.planV === PLAN_V ? cur : {}) }), ...patch, planV: PLAN_V }); });
 
-  const A = { wasDeload, restPush, pushSt, pushMsg, pushFail, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, setPair, exListFor, ignoreGap, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedOf, refeedMoved, setRefeed, setWaistOn, swapDays, restoreSwaps, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, view, setView, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
-    saveSettings,
-    syncState, lastSync, user, handleSignOut, tick };
+  const A = { wasDeload, restPush, pushSt, pushMsg, pushFail, turnPushOn, turnPushOff, testPush, setMonthly, setWarm, rest, setRest, startRest, signOut: window._sb && user ? handleSignOut : null, planSheet, setPlanSheet, G, fatLoss, pinFor, setPin, setSub, setPair, exListFor, ignoreGap, dismissMissed, resetWeek, setNote, setExNote, P, TL, phaseId, resetRefeed, isRefeed, refeedMoved, setRefeed, setWaistOn, swapDays, restoreSwaps, setSet, setsOn, setDaily, logWalk, removeWalk, setWeightOn, moveWeight, newMeasurement, editMeasurement, deleteMeasurement, D, today, logDate, editDate, setEditDate, selDate, setSelDate, openSec, toggleSec, S, ph, phaseWeek, isDeload, mult, setsFor, phaseDone, cardioPlan, weekStart, weekEnd, kcalFor, weekCardioTarget, dws, latestKg,
+    saveSettings };
 
   // ---- gates ----
   if (window._sb && !authChecked) return <div className="gate"><div className="mu">Loading…</div></div>;

@@ -1,3 +1,4 @@
+const APP_VERSION = { n: 31, date: "2 Jan 2027" }; // shown in Settings · raise on every release, with a CHANGELOG entry and a git tag
 // ---------- phase config ----------
 const PLAN_V = 3; // bump to reset stored phase settings to the defaults below
 // Phase timeline (all by date): CUT (start, cutWeeks) → MAINTAIN (bridgeWeeks) → BULK (bulkWeeks)
@@ -115,7 +116,6 @@ const satOf = d => addDays(d, -((dowOf(d) + 1) % 7)); // Sat that starts the wee
 
 const parseReps = r => { const m = String(r).match(/(\d+)\D+(\d+)/); if (m) return [parseInt(m[1]), parseInt(m[2])]; const k = parseInt(r) || 8; return [k, k]; };
 const ytUrl = n => "https://www.youtube.com/results?search_query=" + encodeURIComponent("jeff nippard " + n.replace(/\(.*?\)/g, "").replace(/ or .*/, "").replace("/", " ") + " tutorial");
-const ALL_EX = (() => { const seen = {}; const out = []; ["UA","LA","UB","LB"].forEach(k => DAYS[k].ex.forEach(e => { if (!seen[e.n]) { seen[e.n] = 1; out.push({ ...e, day: k }); } })); return out; })();
 
 const MEASURES = [
   { key: "waist", name: "Waist", primary: true, base: 100, guide: "At navel level, standing relaxed. Don't suck in. Take it at the end of a normal exhale. Your #1 fat-loss indicator." },
@@ -131,10 +131,6 @@ const MEASURES = [
 
 // ---------- exercise registry ----------
 // Every exercise ever logged has a fixed id. Logs are stored by id, so names can change freely.
-// "aliases" = old names that map to the same id (used once, when migrating old data).
-// Exercise order of each day in the v5 app — only used to convert old v5 set ticks ("UB-2-1").
-const V5_DAY_EX = { UA: ["bench", "pulldown", "db_shoulder_press", "cable_row_wide", "lateral_raise", "ez_curl"], LA: ["squat", "leg_press", "leg_curl", "calf_standing", "ab_wheel"],
-  UB: ["incline_db_press", "chest_supported_row", "lateral_raise", "rear_delt_fly", "incline_curl", "overhead_tricep_ext"], LB: ["rdl", "hip_thrust", "hack_goblet_squat", "calf_seated", "plank"] };
 const RETIRED_EX = [
   { id: "cable_woodchop", n: "Cable Woodchop (high to low)" },
   { id: "lying_leg_curl", n: "Lying Leg Curl" }, { id: "calf_seated", n: "Seated Calf Raise" },
@@ -145,7 +141,6 @@ const RETIRED_EX = [
   { id: "squat", n: "Barbell Back Squat" }, { id: "rdl", n: "Romanian Deadlift" }, { id: "hip_thrust", n: "Hip Thrust" }, { id: "hack_goblet_squat", n: "Hack Squat or Goblet Squat" },
   { id: "ab_wheel", n: "Ab Wheel / Hanging Knee Raise" }, { id: "cable_row_wide", n: "Seated Cable Row (wide grip)" }, { id: "incline_curl", n: "DB Incline Curl" },
 ];
-const EX_ALIASES = { leg_curl: ["Leg Curl (seated or lying)"], cable_row_close: ["Cable Row (close grip)"], chest_supported_row: ["Chest-Supported DB Row"], overhead_tricep_ext: ["Overhead DB Tricep Extension"] };
 // ---------- one-day alternatives (machine broken / busy) ----------
 // [altId, ratio]: ratio × your last weight on the planned exercise = suggested start on the alternative (rough).
 const ALT_EX = [
@@ -175,8 +170,6 @@ const ALT_EX = [
   { id: "smith_calf_raise", n: "Smith Calf Raise (standing)", tip: "Balls of the feet on a plate, knees soft. 2-sec stretch at the bottom, full squeeze." },
   { id: "captains_chair_raise", n: "Captain's Chair Leg Raise", bw: true, tip: "Back on the pad, forearms on the rests. Raise the legs and curl the pelvis up, slow lowering." },
   { id: "reverse_crunch", n: "Reverse Crunch (bench)", bw: true, tip: "Lie on a bench holding behind the head. Roll the hips up off the bench toward the chest, slow lowering." },
-  { id: "rotary_torso", n: "Rotary Torso Machine", tip: "Sit tall, rotate through the torso under control, slow return. Both sides per set." },
-  { id: "pallof_press", n: "Pallof Press (cable)", tip: "Stand side-on to a chest-high cable, press the handle straight out and hold 2–3 sec without letting it twist you. Both sides per set." },
   { id: "hanging_leg_raise", n: "Hanging Leg Raise", bw: true, tip: "Harder version: legs straight or slightly bent, raise to hip height or higher while curling the pelvis up. Slow lowering, no swinging." },
   { id: "smith_incline_press", n: "Smith Incline Press", tip: "30–45° bench, bar to upper chest, press. Log plates + bar as the machine shows." },
   { id: "db_overhead_ext", n: "DB Overhead Extension (two hands)", tip: "One dumbbell held with both hands behind the head, elbows in, deep stretch, extend. Log the dumbbell's weight." },
@@ -227,8 +220,6 @@ const altDef = id => {
   const a = ALT_EX.find(x => x.id === id); if (a) return a;
   const r = RETIRED_EX.find(x => x.id === id); return { n: r ? r.n : id, tip: "Same sets and reps as planned. Controlled reps, full range." };
 };
-// Coach-set next weights (from the 7 Dec review). Used until you log a newer session of that exercise.
-const COACH_PINS = { date: "2026-12-07", w: { pulldown: 45, cable_row_close: 55, preacher_curl: 12.5, hack_squat: 40, chest_supported_row: 60, overhead_tricep_ext: 10, rear_delt_fly: 15 } };
 const EXERCISES = (() => {
   const m = {};
   ["UA", "LA", "UB", "LB"].forEach(k => DAYS[k].ex.forEach(e => { m[e.id] = { id: e.id, n: e.n, active: true, only: e.only }; }));
@@ -236,12 +227,6 @@ const EXERCISES = (() => {
   return m;
 })();
 const exName = id => (EXERCISES[id] ? EXERCISES[id].n : String(id).replace(/^x:/, ""));
-const exIdForName = name => {
-  for (const id in EXERCISES) if (EXERCISES[id].n === name) return id;
-  for (const id in EX_ALIASES) if (EX_ALIASES[id].includes(name)) return id;
-  return "x:" + name; // unknown old name: keep it, nothing is dropped
-};
-
 // which muscles each exercise trains: 1 = direct, 0.5 = partly (used for the weekly sets-per-muscle bars)
 const MUSCLE_ORDER = ["Chest", "Back", "Side delts", "Rear delts", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Calves", "Abs"];
 const MUSCLE_MAP = {

@@ -223,7 +223,7 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
     let prog = bw ? null : nextTarget(ex, sure, ref, rmin, rmax, mult, today);
     const pin = bw ? null : A.pinFor(ex.id);
     const pinActive = pin && pin.w != null && (!last || pin.date >= last.date);
-    if (pinActive) prog = { w: mult < 1 ? roundTo(pin.w * mult, loadStep(ex, pin.w)) : pin.w, dir: pin.coach ? "coach" : "pin" };
+    if (pinActive) prog = { w: mult < 1 ? roundTo(pin.w * mult, loadStep(ex, pin.w)) : pin.w, dir: "pin" };
     let altHint = null;
     if (ex.orig && !bw && !(last && last.date >= addDays(today, -56))) {
       const oh = exHistory(D, ex.orig.id); const ol = lastSession(oh, today); const pair = (ALTS[ex.orig.id] || []).find(p => p[0] === ex.id);
@@ -238,7 +238,7 @@ function LiftList({ dayKey, day, readOnly, viewDate, exList }) {
     const goals = repGoals(ref && ref.date >= addDays(today, -56) ? ref : null, bw ? (ex.load ? plate || null : undefined) : target, nS, rmin, rmax, stuck, isDeload || mult < 1 || isTime);
     const todaySets = A.setsOn(showDate, ex.id);
     const done = Array.from({ length: nS }).filter((_, si) => (todaySets[si] || {}).done).length;
-    const mark = prog ? (prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "coach" || prog.dir === "pin" ? " 📌" : "") : "";
+    const mark = prog ? (prog.dir === "up" ? " ↑" : prog.dir === "down" ? " ↓" : prog.dir === "pin" ? " 📌" : "") : "";
     const tline = bw ? (isTime ? ex.r : plate ? `${plate} kg plate × ${repText(goals)}` : `${repText(goals)} reps`) : ex.start && !entries.some(e => e.date >= A.P.start) ? `start ${ex.start}${/\d$/.test(ex.start) ? " kg" : ""}` : target != null ? `${fmtKg(target)} kg${ex.bar ? " +bar" : ""} × ${repText(goals)}${mark}${altHint ? " ≈" : ""}` : `find your weight × ${ex.r}`;
     const pn = panel[ex.id];
     const prev = bw ? null : bestBefore(entries, showDate);

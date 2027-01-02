@@ -12,7 +12,6 @@ body{font-family:Inter,system-ui,sans-serif;color:var(--tx)}
 .logo{font-family:'Bebas Neue',sans-serif;letter-spacing:3px;font-size:36px;color:var(--acc)}.logo.sm{font-size:22px}
 .top{position:sticky;top:0;z-index:20;background:rgba(10,12,16,.92);backdrop-filter:blur(10px)}
 .topin{max-width:480px;margin:0 auto;padding:14px 16px 8px}
-.phasechip{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);border-radius:999px;padding:2px 10px;font-size:10px;font-weight:700;letter-spacing:.8px;white-space:nowrap}
 .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
 .ghost{background:transparent;border:1px solid var(--line);color:var(--mu);border-radius:8px;padding:3px 9px;font-size:10px;cursor:pointer;font-family:inherit}
 .main{max-width:480px;margin:0 auto;padding:6px 16px 20px;display:flex;flex-direction:column;gap:8px}
@@ -44,14 +43,10 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:10px;font-weight:700;letter-spacing:.6px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
 .row:last-child{border-bottom:none}
-.daystrip{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
-.daybtn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:7px 0;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;color:var(--mu);font-family:inherit;position:relative}
-.daybtn .dn{font-size:10px;font-weight:700}.daybtn .dd{font-size:15px;font-weight:700;color:var(--tx)}.daybtn .dk{font-size:8px;font-weight:700;letter-spacing:.3px}
 .setgrid{display:grid;grid-template-columns:34px 1fr 1fr 44px;gap:8px;align-items:center}
 .chk{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:transparent;color:transparent;font-size:18px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
 .chk.on{background:var(--acc);border-color:var(--acc);color:#04201c}
 .bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden}.bar>div{height:100%;border-radius:4px;transition:width .3s}
-.todo{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.todo:last-child{border-bottom:none}
 .tick{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:transparent}
 .tick.on{background:var(--ok);border-color:var(--ok);color:#04201c}
 select.field,select.sel{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit}
@@ -101,10 +96,7 @@ button.chip,a.chip{cursor:pointer}
 .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:6px 0 4px;position:sticky;top:58px;z-index:6}
 .seg button{all:unset;text-align:center;padding:9px 0;border-radius:10px;font-size:12px;font-weight:600;color:var(--mu);cursor:pointer}
 .seg button.on{background:var(--card2);color:var(--tx)}
-.dbt.pday{background:var(--card);border:1px solid var(--line)}.dbt.pday.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card))}
 .exrow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.exrow:last-child{border:none}.exrow .mu{font-size:12px;white-space:nowrap}
-.ri{width:30px;height:30px;border-radius:9px;background:var(--card2);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;font-weight:700}
-.mealrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.mealrow:last-child{border:none}
 .phrow{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}.phrow:last-child{border:none}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:40}
 .sheetin{background:var(--card);border-top-left-radius:22px;border-top-right-radius:22px;width:100%;max-width:480px;margin:0 auto;padding:10px 18px 34px;max-height:88vh;overflow:auto}
@@ -123,7 +115,6 @@ button.chip,a.chip{cursor:pointer}
 .mrow .tr{position:relative;height:10px;background:var(--card2);border-radius:5px}
 .mrow .zone{position:absolute;top:0;bottom:0;left:50%;width:25%;background:color-mix(in srgb,var(--ok) 16%,transparent);border-left:1px dashed color-mix(in srgb,var(--ok) 50%,transparent);border-right:1px dashed color-mix(in srgb,var(--ok) 50%,transparent)}
 .mrow .fill{position:absolute;top:2px;bottom:2px;left:0;border-radius:4px}.mrow b{text-align:right}
-.cklist{display:flex;flex-direction:column;gap:7px;font-size:11px;flex:1;min-width:0}.cklist div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.cklist i{width:10px;height:10px;border-radius:3px;flex-shrink:0}.cklist span{color:var(--mu)}
 .mealtiles{display:grid;gap:5px;margin-top:12px}.mealtiles div{background:var(--card2);border-radius:10px;padding:8px 2px;text-align:center;font-size:10px;color:var(--mu);cursor:pointer;border:1px solid transparent}
 .mealtiles div.on{border-color:var(--acc)}.mealtiles b{display:block;font-size:14px;color:var(--tx)}.mealtiles span{font-size:15px}.mealtiles small{display:block;font-size:9px;color:var(--dim);margin-top:2px}
 .mtab{width:100%;font-size:12px;border-collapse:collapse}.mtab td{padding:7px 0;text-align:right}.mtab td:first-child{text-align:left}.mtab thead td{font-size:10px;color:var(--dim);padding:2px 0}.mtab .tot td{border-top:1px solid var(--line);font-weight:700}
@@ -172,16 +163,6 @@ function Num({ value, onChange, placeholder, dec, small, style, bare }) {
   useEffect(() => { if (num(txt) !== (value == null ? null : value)) setTxt(value == null ? "" : String(value)); }, [value]);
   return <input className={"num-input" + (small ? " sm" : "") + (bare ? " bare" : "")} type="text" inputMode={dec === false ? "numeric" : "decimal"} pattern={dec === false ? "[0-9]*" : "[0-9]*[.,]?[0-9]*"} placeholder={placeholder == null ? "—" : placeholder} value={txt}
     onChange={e => { const t = e.target.value.replace(",", "."); setTxt(t); onChange(t.trim() === "" ? null : num(t)); }} style={style} />;
-}
-
-function Stat({ label, value, unit, sub, color }) {
-  return (
-    <div style={{ flex: 1, minWidth: 0, background: "var(--card2)", borderRadius: 12, padding: "10px 12px" }}>
-      <div className="dim" style={{ fontSize: 10, fontWeight: 700, letterSpacing: .6 }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 700, color: color || "var(--tx)", lineHeight: 1.2 }}>{value}<span className="mu" style={{ fontSize: 11, fontWeight: 500 }}> {unit}</span></div>
-      {sub && <div className="mu" style={{ fontSize: 11 }}>{sub}</div>}
-    </div>
-  );
 }
 
 function Bar({ pct, color }) { return <div className="bar"><div style={{ width: Math.max(0, Math.min(100, pct)) + "%", background: color || "var(--acc)" }} /></div>; }
@@ -246,10 +227,9 @@ const beep = () => {
 // "75s" → 75 · "60–90s" → 75 · "2–3 min" → 150
 const restSeconds = txt => { const n = String(txt || "").match(/\d+(\.\d+)?/g); if (!n) return 90; const v = n.reduce((a, b) => a + +b, 0) / n.length; return Math.round(/min/.test(txt) ? v * 60 : v); };
 // ---------- gym time estimate ----------
-// 3.5 s per rep (both sides for one-side moves) + plan rests + warm-ups + 1 min set-up per exercise + 5 min treadmill warm-up.
+// 3.5 s per rep + plan rests + warm-ups + 1 min set-up per exercise + 5 min treadmill warm-up.
 // Counts only what is still to do, so with nothing ticked it is the whole session.
-const ONE_SIDE = ["cable_woodchop", "pallof_press"];
-const setSeconds = ex => { const n = (String(ex.r).match(/\d+/g) || [10]).map(Number); const v = (n[0] + (n[1] || n[0])) / 2; return (/sec/.test(ex.r) ? v : v * 3.5) * (ONE_SIDE.includes(ex.id) ? 2 : 1); };
+const setSeconds = ex => { const n = (String(ex.r).match(/\d+/g) || [10]).map(Number); const v = (n[0] + (n[1] || n[0])) / 2; return /sec/.test(ex.r) ? v : v * 3.5; };
 const gymSeconds = (list, setsFor, doneOf = () => 0, warmOf = () => 0, pairI = -1) => {
   const begun = list.some(ex => doneOf(ex) > 0); const warming = list.some(ex => warmOf(ex) > 0);
   let t = begun || warming ? 0 : 300, first = !begun;

@@ -1,7 +1,6 @@
 // ---------- numbers ----------
 const num = v => { const x = parseFloat(String(v).replace(",", ".")); return isNaN(x) ? null : x; };
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-const stepFor = w => (w < 15 ? 1.25 : 2.5);
 const roundTo = (v, st) => Math.round(v / st) * st;
 const fmtKg = v => (Math.round(v * 100) / 100).toString();
 const walkKcal = (kg, speed, incl, min) => {

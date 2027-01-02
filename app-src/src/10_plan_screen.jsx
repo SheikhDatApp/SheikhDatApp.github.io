@@ -293,7 +293,8 @@ function SettingsSheet() {
         <div className="srow" onClick={download}><span className="sic">⬇</span>Download my data<span className="sval nochev">JSON</span></div>
       </div>
 
-      {A.signOut && <div className="sgrp" style={{ marginTop: 16 }}><div className="srow" style={{ justifyContent: "center", color: "var(--bad)", fontWeight: 600 }} onClick={() => { A.setPlanSheet(false); A.signOut(); }}>Sign out</div></div>}
+      <div className="dim" style={{ textAlign: "center", fontSize: 11, marginTop: 14 }}>Version {APP_VERSION.n} · {APP_VERSION.date}</div>
+      {A.signOut && <div className="sgrp" style={{ marginTop: 10 }}><div className="srow" style={{ justifyContent: "center", color: "var(--bad)", fontWeight: 600 }} onClick={() => { A.setPlanSheet(false); A.signOut(); }}>Sign out</div></div>}
     </div></div>
   );
 }

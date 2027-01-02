@@ -14,68 +14,21 @@
 //     }
 //   },
 //   measurements: { "<id>": { date, waist, chest, hips, larm, rarm, lthigh, rthigh, neck, _t, deleted? } },
-//   settings: { ..., _t },
-//   legacy: { ...the v5 payload, kept untouched as a backup }
+//   settings: { ..., _t }
 // }
-// All values are numbers (or null). Old data is converted once by migrateV5().
+// All values are numbers (or null).
 // ============================================================
 const SCHEMA_VERSION = 6;
 const LOCAL_KEY = "recomp:data:v6";
-const OLD_LOCAL_KEYS = { weightLogs: "v41:weightLogs", bodyWeight: "v41:bodyWeight", measurements: "v41:measurements", cardioLog: "v41:cardioLog", setsByDay: "v41:setsByDay", daily: "v50:daily", settings: "v50:settings", overrides: "v51:overrides" };
 
 const emptyDoc = () => ({ schemaVersion: SCHEMA_VERSION, days: {}, measurements: {}, settings: {} });
-const toNum = v => (v === "" || v == null ? null : num(v));
 const clean = o => { const r = {}; Object.keys(o).forEach(k => { if (o[k] !== null && o[k] !== undefined) r[k] = o[k]; }); return r; };
 
-// ---------- migration: v5 (separate lists keyed by exercise name) -> v6 ----------
-function migrateV5(p) {
-  const doc = emptyDoc();
-  const day = d => (doc.days[d] = doc.days[d] || { _t: 0 });
-  // body weight (several on one date -> average)
-  const bw = {};
-  (p.bodyWeight || []).forEach(b => { const k = toNum(b.kg); if (k && b.date) (bw[b.date] = bw[b.date] || []).push(k); });
-  Object.keys(bw).forEach(d => { day(d).weight = Math.round(avg(bw[d]) * 100) / 100; });
-  // daily numbers
-  Object.keys(p.daily || {}).forEach(d => { const x = p.daily[d] || {}; ["steps", "kcal", "protein"].forEach(f => { const v = toNum(x[f]); if (v != null) day(d)[f] = v; }); });
-  // lifts by exercise id
-  Object.keys(p.weightLogs || {}).forEach(name => {
-    const id = exIdForName(name);
-    (p.weightLogs[name] || []).forEach(en => {
-      const sets = (en.sets || []).map(s => ({ w: toNum(s.w), r: toNum(s.r), done: false }));
-      if (!sets.some(s => s.w != null || s.r != null)) return;
-      const D = day(en.date); D.lifts = D.lifts || {};
-      D.lifts[id] = sets;
-    });
-  });
-  // set ticks: "UB-2-1" = day UB, exercise #2, set #1
-  Object.keys(p.setsByDay || {}).forEach(d => Object.keys(p.setsByDay[d] || {}).forEach(key => {
-    const [dk, ei, si] = key.split("-"); const id = (V5_DAY_EX[dk] || [])[+ei]; if (!id) return; const ex = { id };
-    const D = day(d); D.lifts = D.lifts || {}; const arr = (D.lifts[ex.id] = D.lifts[ex.id] || []);
-    while (arr.length <= +si) arr.push({ w: null, r: null, done: false });
-    arr[+si].done = true;
-  }));
-  // walks
-  (p.cardioLog || []).forEach(c => {
-    if (!c.date) return; const D = day(c.date); D.walks = D.walks || [];
-    D.walks.push(clean({ type: c.type || "Walk", min: toNum(c.minutes), speed: toNum(c.speed), incline: toNum(c.incline), hr: toNum(c.hr), kcal: toNum(c.kcal) }));
-  });
-  // day switches
-  Object.keys(p.overrides || {}).forEach(d => { const o = p.overrides[d]; if (o && o.k) day(d).swap = { k: o.k, with: o.with }; });
-  // measurements
-  (p.measurements || []).forEach((m, i) => {
-    const id = "m-" + m.date + "-" + i; const r = { date: m.date, _t: 0 };
-    MEASURES.forEach(ms => { const v = toNum(m[ms.key]); if (v != null) r[ms.key] = v; });
-    doc.measurements[id] = r;
-  });
-  doc.settings = { ...(p.settings || {}), _t: 0 };
-  doc.legacy = p; // untouched backup of the old format
-  return doc;
-}
 // Tidy-up (Dec 2026), run on every load so every device converges on the same clean data:
 //  · drops the old v5 backup (kept outside the app as the exported JSON)
 //  · past days (2+ days old): drops empty / half-filled sets that were never ticked, empty exercises, empty days
 //  · drops day swaps that point at an unknown day or back to the planned one
-//  · fixes a known typo (pulldown 26 Aug: 80 reps → 8)
+//  · drops the partner date from swaps inside one week (only swaps across weeks need it)
 // Schema stays v6 so an older cached copy of the app can still read it.
 function tidy(doc) {
   const out = { ...doc, days: { ...(doc.days || {}) } }; delete out.legacy;
@@ -83,8 +36,8 @@ function tidy(doc) {
   const D = out.days;
   Object.keys(D).forEach(date => {
     let d = D[date];
-    if (date === "2026-08-26" && d.lifts && d.lifts.pulldown) d = { ...d, lifts: { ...d.lifts, pulldown: d.lifts.pulldown.map(x => (x.r === 80 ? { ...x, r: 8 } : x)) } };
     if (d.swap && (!DAYS[d.swap.k] || d.swap.k === baseSched(date))) { d = { ...d }; delete d.swap; }
+    if (d.swap && d.swap.with && satOf(d.swap.with) === satOf(date)) d = { ...d, swap: { k: d.swap.k } };
     if (date < cutoff) {
       if (d.lifts) {
         const L = {};
@@ -102,7 +55,7 @@ function tidy(doc) {
   });
   return out;
 }
-const upgrade = p => tidy(!p ? emptyDoc() : p.schemaVersion === SCHEMA_VERSION ? { ...emptyDoc(), ...p } : migrateV5(p));
+const upgrade = p => tidy(p && p.days ? { ...emptyDoc(), ...p } : emptyDoc());
 
 // ---------- merge two copies (this device + cloud): newest edit wins, per day ----------
 function mergeDocs(local, cloud) {
@@ -117,15 +70,11 @@ function mergeDocs(local, cloud) {
 // ---------- local copy ----------
 function loadLocal() {
   try { const v = localStorage.getItem(LOCAL_KEY); if (v) return upgrade(JSON.parse(v)); } catch (e) {}
-  // first run of v6 on this device: convert whatever the old version left behind
-  const old = {}; let any = false;
-  Object.keys(OLD_LOCAL_KEYS).forEach(k => { try { const v = localStorage.getItem(OLD_LOCAL_KEYS[k]); if (v) { old[k] = JSON.parse(v); any = true; } } catch (e) {} });
-  return any ? migrateV5(old) : emptyDoc();
+  return emptyDoc();
 }
 function saveLocal(doc) {
   try { localStorage.setItem(LOCAL_KEY, JSON.stringify(doc)); } catch (e) {}
 }
-function clearOldLocal() { Object.values(OLD_LOCAL_KEYS).forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); try { localStorage.removeItem("v50:dirty"); } catch (e) {} }
 
 // ---------- edits (pure: return a new document) ----------
 const editDay = (doc, date, fn) => {
